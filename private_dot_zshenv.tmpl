@@ -28,6 +28,7 @@ export ISHAI_GITHUB_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/IS
 export HOMEBREW_GITHUB_API_TOKEN=$AMIR_GITHUB_TOKEN
 export DRATA_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Drata/token" | quote }}
 export PAGERDUTY_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/PagerDuty/token" | quote }}
+export PEARL_API_KEY={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/qfrkxvydpohydevb7okcusbf3y/credential" | quote }}
 export LINEAR_API_KEY={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Linear API Key - OpenClaw Architect/credential" | quote }}
 export DD_API_KEY={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Datadog/api_key" | quote }}
 export DD_APP_KEY={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Datadog/app_key" | quote }}
@@ -36,6 +37,40 @@ export DD_APP_KEY={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Datadog/ap
 export SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Sawmills OP Service Account Token/credential" | quote }}
 export OP_SERVICE_ACCOUNT_TOKEN=$SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN
 export LAUNCHDARKLY_ACCESS_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/LaunchDarkly Access Token/credential" | quote }}
+
+# Langfuse MCP auth is derived at shell startup. Keep the key values out of
+# MCP config files and out of the chezmoi source tree.
+# Limit 1Password CLI calls to interactive shells.
+if [[ -o interactive ]] && command -v op >/dev/null 2>&1; then
+  _langfuse_mcp_auth_b64="$(python3 - <<'PY2'
+import base64
+import subprocess
+
+try:
+    public_key = subprocess.run(
+        ["op", "read", "op://twc5qlrgqquiaworifv5eczvhy/gt4ncdhkzefn3z6tqflajaipcy/public_key"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    secret_key = subprocess.run(
+        ["op", "read", "op://twc5qlrgqquiaworifv5eczvhy/gt4ncdhkzefn3z6tqflajaipcy/secret_key"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+except (OSError, subprocess.CalledProcessError):
+    raise SystemExit(0)
+
+print(base64.b64encode(f"{public_key}:{secret_key}".encode()).decode(), end="")
+PY2
+)"
+  if [[ -n "$_langfuse_mcp_auth_b64" ]]; then
+    export LANGFUSE_MCP_AUTH="Basic $_langfuse_mcp_auth_b64"
+  fi
+  unset _langfuse_mcp_auth_b64
+fi
+
 
 # ============================================================================
 # Private environment variables (from 1Password via chezmoi)

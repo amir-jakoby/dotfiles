@@ -81,7 +81,7 @@
         "editor.defaultFormatter": "trunk.io"
     },
     "[markdown]": {
-        "editor.defaultFormatter": "trunk.io"
+        "editor.defaultFormatter": "DavidAnson.vscode-markdownlint"
     },
     "gitlens.launchpad.indicator.enabled": false,
     "terminal.integrated.shellIntegration.history": 1000,
@@ -119,7 +119,7 @@
         }
     ],
     "cursor.aipreview.enabled": true,
-    "update.releaseTrack": "prerelease",
+    "update.releaseTrack": "stable",
     "editor.accessibilitySupport": "off",
     "cursor.composer.collapsePaneInputBoxPills": true,
     "cursor.composer.shouldAllowCustomModes": true,
@@ -993,4 +993,16 @@
         "mcp__Chrome_DevTools__wait_for"
     ],
     "gitlens.plusFeatures.enabled": false,
+    "window.autoDetectColorScheme": false,
+    "yaml.disableSchemaDetection": [
+        "**/.github/workflows/*.yml",
+        "**/.github/workflows/*.yaml",
+        "**/.gitea/workflows/*.yml",
+        "**/.gitea/workflows/*.yaml",
+        "**/.forgejo/workflows/*.yml",
+        "**/.forgejo/workflows/*.yaml"
+    ],
+    "remote.SSH.remotePlatform": {
+        "amirs-mac-mini.tail0c89de.ts.net": "macOS"
+    },
 }

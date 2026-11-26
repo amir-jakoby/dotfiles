@@ -318,6 +318,9 @@ if [[ -r "$HOME/.config/op/plugins.sh" ]]; then
 fi
 
 
+typeset -U path
+path=(/opt/homebrew/bin $path)
+
 # amp
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -369,7 +372,9 @@ if (( $+commands[kubie] )); then
 fi
 
 alias k='kubectl'
-alias codex='codex --dangerously-bypass-approvals-and-sandbox'
 
 # Added by agent-scripts installer
 export CODE_ROOT="/Users/amirjakoby/Code"
+
+# Antigravity IDE
+__path_prepend "$HOME/.antigravity-ide/antigravity-ide/bin"
