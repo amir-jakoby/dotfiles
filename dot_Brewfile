@@ -14,6 +14,7 @@ brew "gh"
 # Shell
 brew "zsh"
 brew "starship"
+brew "fd"
 brew "fzf"
 brew "bat"
 brew "ripgrep"
@@ -25,6 +26,7 @@ brew "node"
 brew "python@3.13"
 brew "uv"
 brew "rust"
+npm "@earendil-works/pi-coding-agent"
 
 # Kubernetes
 brew "kubernetes-cli"
@@ -40,7 +42,7 @@ brew "granted"
 brew "chamber"
 
 # Infrastructure
-brew "terraform"
+brew "tfenv"
 brew "atmos"
 
 # Utilities
