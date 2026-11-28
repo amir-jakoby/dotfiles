@@ -1,0 +1,2 @@
+# The core can outlive a login-shell change. Set SHELL before loading login files.
+shell = ["/opt/homebrew/bin/zsh", "-fc", 'export SHELL="$0"; exec "$SHELL" -l']
