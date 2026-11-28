@@ -3,6 +3,7 @@
 
 # Taps
 tap "goreleaser/tap"
+tap "hashicorp/tap"
 tap "robusta-dev/krr"
 
 # Core tools
@@ -16,6 +17,7 @@ brew "zsh"
 brew "starship"
 brew "sesh"
 brew "fd"
+brew "direnv"
 brew "fzf"
 brew "bat"
 brew "ripgrep"
@@ -27,7 +29,7 @@ brew "node"
 brew "python@3.13"
 brew "uv"
 brew "rust"
-brew "pi-coding-agent"
+npm "@earendil-works/pi-coding-agent"
 
 # Kubernetes
 brew "kubernetes-cli"
@@ -43,7 +45,7 @@ brew "granted"
 brew "chamber"
 
 # Infrastructure
-brew "terraform"
+brew "hashicorp/tap/terraform"
 brew "atmos"
 
 # Utilities
