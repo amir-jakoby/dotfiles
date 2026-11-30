@@ -7,8 +7,16 @@ AUTH_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/X Twitter Auth/AU
 CT0={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/X Twitter Auth/CT0" | quote }}
 BRAVE_API_KEY={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/Brave Search API Key/credential" | quote }}
 
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+# Non-secret settings written by the setup wizard and by hand.
+# Mirrored here so `chezmoi apply` does not wipe them.
+{{ else -}}
 # MacBook preferences.
+{{ end -}}
 SETUP_COMPLETE=true
 BROWSER_CONSENT=true
 INCLUDE_SOURCES=tiktok,instagram,youtube_comments,tiktok_comments,instagram_comments,threads,pinterest
 LAST30DAYS_REDDIT_BACKEND=scrapecreators
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+LAST30DAYS_MEMORY_DIR=/Users/amirjakoby/Code/agent-scripts/research
+{{ end -}}

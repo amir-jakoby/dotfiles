@@ -63,20 +63,6 @@ fi
 #     diffFilter = delta --color-only
 
 # ============================================================================
-# mise - universal version manager (https://github.com/jdx/mise)
-# ============================================================================
-# Usage:
-#   mise install node@20   - install Node.js 20
-#   mise use node@20       - use in current project
-#   mise global node@20    - set global default
-#   mise ls                - list installed versions
-#   mise ls-remote python  - list available versions
-#   mise activate zsh      - (already done below)
-if command -v mise &> /dev/null; then
-  eval "$(mise activate zsh)"
-fi
-
-# ============================================================================
 # lazygit - terminal git UI (https://github.com/jesseduffield/lazygit)
 # ============================================================================
 # Usage:

@@ -1,5 +1,14 @@
+# Tested with recursive submodules at a7c61670c3492358bfe1dd793cb891987bbb4f49
 [".zprezto"]
     type = "git-repo"
     url = "https://github.com/sorin-ionescu/prezto.git"
     clone.args = ["--recursive"]
     pull.args = ["--recurse-submodules"]
+
+# fzf-tab v1.3.0
+[".zsh/plugins/fzf-tab"]
+    type = "archive"
+    url = "https://codeload.github.com/Aloxaf/fzf-tab/tar.gz/d7e0234614dbe5369fdd760907d12c0e05a4dccc"
+    format = "tar.gz"
+    stripComponents = 1
+    checksum.sha256 = "3f0f56c168ab59ad87363a15931f27847eac5dfc34e10a033a04ae84372c56ac"

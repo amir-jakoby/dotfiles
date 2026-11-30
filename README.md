@@ -9,18 +9,15 @@ Personal macOS environment managed with [chezmoi](https://chezmoi.io) and [1Pass
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 brew install chezmoi 1password-cli
 
-# 2. Bootstrap 1Password service account token
-export OP_SERVICE_ACCOUNT_TOKEN="<sawmills-sa-token-from-1password>"
+# Store the service-account bootstrap on this Mac. Run in zsh.
+mkdir -p ~/.config/chezmoi
+(umask 077; read -rs 'token?1Password service-account token: ' && printf '%s' "$token" > ~/.config/chezmoi/op-service-token)
 
-# 3. Initialize dotfiles (will prompt for machine type, email, name)
+# Choose macbook for a regular workstation, mini for the fleet host.
 chezmoi init --apply amir-jakoby
 ```
 
-This will:
-- Prompt for machine type (`personal`/`work`), email, and name
-- Pull secrets from 1Password
-- Install Homebrew packages from `~/.Brewfile`
-- Set up shell, git, and terminal configs
+`hostRole` defaults to `macbook`. The mini profile enables its fleet-specific tmux and Codex files. Each role has its own Ghostty and Pi settings. The two roles can share the same `machine = "personal"` value.
 
 ## What's Included
 
@@ -50,10 +47,10 @@ This will:
 ├── .chezmoi.toml.tmpl              # Config template (prompts on init)
 ├── .chezmoiexternal.toml           # External repos (Prezto)
 ├── .chezmoiignore                  # Files to skip
-├── dot_Brewfile                    # Homebrew packages
+├── dot_Brewfile.tmpl                    # Homebrew packages
 ├── dot_gitconfig.tmpl              # Git config (secrets from 1Password)
-├── dot_zshenv.tmpl                 # Environment variables + secrets
-├── dot_zshrc                       # Zsh config
+├── private_dot_zshenv.tmpl                 # Shell environment and runtime paths
+├── dot_zshrc.tmpl                       # Zsh config
 ├── dot_zpreztorc                   # Prezto modules
 ├── dot_zsh/                        # Custom zsh scripts
 ├── private_dot_config/
@@ -63,51 +60,19 @@ This will:
 └── run_onchange_*.sh.tmpl          # Scripts triggered by file changes
 ```
 
-## Secrets
+## Application credentials
 
-All secrets live in 1Password **Dotfiles** vault (ID: `twc5qlrgqquiaworifv5eczvhy`), accessed via a Sawmills service account.
+The bootstrap credential lives on each host in `~/.config/chezmoi/op-service-token` with mode `0600`. Chezmoi and the managed `op` command read it when needed. Application profiles in `~/.config/dotfiles/secrets/` contain 1Password references. The launcher resolves one profile for one process and removes the service-account token from the application environment.
 
-chezmoi runs in `service` mode — no interactive `op signin` needed. Just set `OP_SERVICE_ACCOUNT_TOKEN` before running.
+Most tools keep their usual command names. For scripts or alternate accounts, use `dotfiles-with datadog COMMAND`, `dotfiles-with clerk-staging COMMAND`, or `dotfiles-with github-amir gh ...`. To add a consumer, add an env file containing references and run the command with its profile. Rotate the value in 1Password.
 
-| Item | Fields |
-|------|--------|
-| GPG | `key-id` |
-| GitHub | `email` |
-| GoReleaser | `key` |
-| Clerk | `staging`, `preprod`, `prod` |
-| Sawmills OP Service Account Token | `credential` |
-| LaunchDarkly Access Token | `credential` |
+## Project runtimes
 
-### Adding a New Secret
+Mise provides the default Node, Python, Go and Rust runtimes. Existing project pins in `.nvmrc`, `.node-version`, `.python-version`, `go.mod`, `rust-toolchain.toml` and mise configs take precedence as supported by the backend. Run `mise install` in a checkout to install its tools and `mise current` to inspect the selection. The Rust backend uses rustup to install the chosen compiler and components. Use `mise exec -- COMMAND` in CI. Keep Terraform and application package ownership in the per-host Brewfile.
 
-```bash
-# 1. Create in 1Password (use vault ID to avoid ambiguity)
-op item create --vault twc5qlrgqquiaworifv5eczvhy --category "API Credential" \
-  --title "ServiceName" "token=your-secret-value"
+## Verify a change
 
-# 2. Reference in template (use vault ID, not name)
-chezmoi edit ~/.zshenv
-# Add: export SERVICE_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/ServiceName/token" | quote }}
-
-# 3. Apply
-chezmoi apply
-```
-
-## Machine-Specific Config
-
-Set during `chezmoi init` or in `~/.config/chezmoi/chezmoi.toml`:
-
-```toml
-[data]
-  machine = "personal"  # or "work"
-```
-
-Use in templates:
-```
-{{ if eq .machine "work" }}
-export CORP_PROXY=http://proxy.corp:8080
-{{ end }}
-```
+Run `python3 .tests/bootstrap.py` in the source tree. It uses temporary homes and synthetic credentials. On each Mac, check the full Brewfile with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"`. A changed Brewfile installs missing packages and propagates failures for retry. Use `brew bundle upgrade` separately for upgrades.
 
 ## Prerequisites
 

@@ -23,13 +23,13 @@ clerk-refresh-orgs() {
   tmp=$(mktemp) || return 1
 
   # Parse clerk orgs list output into "export VAR=value" lines.
-  # Args: $1=env_prefix (e.g. STAGING), $2=CLERK_KEY var name
-  # Optionally pass "also_unprefixed" as $3 to emit SLUG_ORG_ID too.
+  # Args: $1=env_prefix (e.g. STAGING)
+  # Optionally pass "also_unprefixed" as $2 to emit SLUG_ORG_ID too.
   _clerk_list_env() {
-    local env_prefix=$1 key_var=$2 also_unprefixed=$3
+    local env_prefix=$1 also_unprefixed=${2:-}
     local line org slug var_name
 
-    CLERK_API_KEY="${(P)key_var}" clerk orgs list --limit 500 2>/dev/null | while IFS= read -r line; do
+    dotfiles-with "clerk-${env_prefix:l}" clerk orgs list --limit 500 2>/dev/null | while IFS= read -r line; do
       if [[ "$line" =~ '│[[:space:]]*(org_[A-Za-z0-9]+)[[:space:]]*┆[^┆]*┆[[:space:]]*([A-Za-z0-9_-]+)[[:space:]]*│' ]]; then
         org="${match[1]}"
         slug="${match[2]}"
@@ -46,15 +46,15 @@ clerk-refresh-orgs() {
     print "# Re-run 'clerk-refresh-orgs' to update.\n"
 
     print "# ── Staging ──"
-    _clerk_list_env STAGING CLERK_KEY_STAGING
+    _clerk_list_env STAGING
     print ""
 
     print "# ── Preprod ──"
-    _clerk_list_env PREPROD CLERK_KEY_PREPROD
+    _clerk_list_env PREPROD
     print ""
 
     print "# ── Prod (also exported without prefix) ──"
-    _clerk_list_env PROD CLERK_KEY_PROD also_unprefixed
+    _clerk_list_env PROD also_unprefixed
   } >| "$tmp"
 
   unfunction _clerk_list_env 2>/dev/null

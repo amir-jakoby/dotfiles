@@ -201,29 +201,6 @@ if [[ "$(basename ${(%):-%x})" != "_pipenv" ]]; then
   add-zsh-hook precmd __load_deferred_completions
 fi
 
-# Lazy-load jenv to avoid startup cost.
-if command -v jenv >/dev/null; then
-  jenv() {
-    unset -f jenv
-    __lazy_source "$ZSH_LAZY_DIR/jenv.zsh" __jenv_lazy_init
-    jenv "$@"
-  }
-fi
-
-# Lazy-load conda/pyenv when entering Python projects.
-__python_dir_lazy() {
-  if [[ -f pyproject.toml || -f requirements.txt || -f Pipfile || -f setup.py || -d .venv || -f environment.yml || -f .python-version ]]; then
-    [[ -z ${__python_dir_bootstrapped:-} ]] || return 0
-    __python_dir_bootstrapped=1
-    __lazy_source "$ZSH_LAZY_DIR/pyenv.zsh" __pyenv_lazy_init
-    __lazy_source "$ZSH_LAZY_DIR/conda.zsh" __conda_lazy_init
-  fi
-}
-add-zsh-hook chpwd __python_dir_lazy
-__python_dir_lazy
-
-ulimit -n 1000
-
 # >>> conda initialize (lazy) >>>
 if [[ -x "/opt/homebrew/Caskroom/miniconda/base/bin/conda" ]]; then
   conda() {
@@ -234,16 +211,6 @@ if [[ -x "/opt/homebrew/Caskroom/miniconda/base/bin/conda" ]]; then
 fi
 # <<< conda initialize (lazy) <<<
 
-export PYENV_ROOT="$HOME/.pyenv"
-command -v pyenv >/dev/null || export PATH="$PYENV_ROOT/bin:$PATH"
-__path_prepend "$PYENV_ROOT/shims"
-if command -v pyenv >/dev/null; then
-  pyenv() {
-    unset -f pyenv
-    __lazy_source "$ZSH_LAZY_DIR/pyenv.zsh" __pyenv_lazy_init
-    pyenv "$@"
-  }
-fi
 alias gcs="gh copilot suggest"
 alias gce="gh copilot explain"
 #export GOROOT=/usr/local/go
@@ -321,6 +288,9 @@ fi
 typeset -U path
 path=(/opt/homebrew/bin $path)
 
+typeset -U path
+path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
+
 # amp
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -372,9 +342,43 @@ if (( $+commands[kubie] )); then
 fi
 
 alias k='kubectl'
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+alias codex='codex --dangerously-bypass-approvals-and-sandbox'
+{{ end -}}
+
 
 # Added by agent-scripts installer
 export CODE_ROOT="/Users/amirjakoby/Code"
 
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+alias claude="claude --dangerously-skip-permissions"
+
+# hc sets HC_TERMINAL_ID. Codex uses HERDR_ENV to forward copies to its attached client.
+if [[ -n ${HC_TERMINAL_ID:-} && -n ${HC_TERMINAL_SOCKET:-} ]]; then
+  function codex { HERDR_ENV=1 command codex "$@"; }
+  function codexctl {
+    if [[ ${1:-} == codex ]]; then
+      HERDR_ENV=1 command codexctl "$@"
+    else
+      command codexctl "$@"
+    fi
+  }
+fi
+
+[ "${HERDR_ENV:-}" = 1 ] && [ -d "$HOME/.local/lib/lane-bin" ] && export PATH="$HOME/.local/lib/lane-bin:$PATH"  # SAW-12646/#259 Mac lane guards (must stay last)
+
+# Use this host's GitHub login only for Brew.
+brew() { HOMEBREW_GITHUB_API_TOKEN="$(command gh auth token 2>/dev/null)" command brew "$@"; }
+{{ else -}}
 # Antigravity IDE
 __path_prepend "$HOME/.antigravity-ide/antigravity-ide/bin"
+{{ end -}}
+
+typeset -U path
+path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+[[ ( ${HERDR_ENV:-} == 1 || -n ${HC_TERMINAL_ID:-} ) && -d "$HOME/.local/lib/lane-bin" ]] && path=("$HOME/.local/lib/lane-bin" $path)
+{{ end -}}

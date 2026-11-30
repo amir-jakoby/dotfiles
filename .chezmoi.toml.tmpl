@@ -2,12 +2,16 @@
 {{- $email := promptStringOnce . "email" "Email address" "amirjak@gmail.com" -}}
 {{- $name := promptStringOnce . "name" "Full name" "Amir Jakoby" -}}
 
+{{- $role := promptChoiceOnce . "hostRole" "Dotfiles host role" (list "macbook" "mini") "macbook" -}}
+sourceDir = {{ .chezmoi.sourceDir | quote }}
+
 [onepassword]
-  command = "op"
+  command = {{ joinPath .chezmoi.sourceDir "dot_local/share/dotfiles/bin/executable_dotfiles-op" | quote }}
   mode = "service"
   prompt = false
 
 [data]
+  hostRole = {{ $role | quote }}
   machine = {{ $machine | quote }}
   email = {{ $email | quote }}
   name = {{ $name | quote }}

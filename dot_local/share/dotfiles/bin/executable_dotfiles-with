@@ -1,0 +1,74 @@
+#!/bin/bash
+# Invoke one program with its own 1Password references. Preserve its terminal.
+set -eu
+bin_dir="${BASH_SOURCE[0]%/*}"
+name="${0##*/}"
+
+if [[ $name == dotfiles-with ]]; then
+  if (( $# < 2 )); then
+    echo 'Usage: dotfiles-with PROFILE COMMAND [ARG ...]' >&2
+    exit 2
+  fi
+  profile=$1
+  name=$2
+  shift 2
+else
+  case "$name" in
+    codex|claude) profile=agents ;;
+    pi) profile=pearl ;;
+    brew) profile=brew ;;
+    clerk) profile=clerk ;;
+    goreleaser) profile=release ;;
+    dd-pup|pup|datadog-ci) profile=datadog ;;
+    ldcli) profile=launchdarkly ;;
+    pd|pagerduty) profile=pagerduty ;;
+    linear|linear-cli) profile=linear ;;
+    drata) profile=drata ;;
+    goplaces) profile=places ;;
+    *) echo "Unknown command $name" >&2; exit 2 ;;
+  esac
+fi
+
+if [[ $name == */* ]]; then
+  executable=$name
+else
+  executable=
+  IFS=: read -ra dirs <<< "$PATH"
+  for dir in "${dirs[@]}"; do
+    [[ -n $dir && ! $dir -ef $bin_dir ]] || continue
+    if [[ -f $dir/$name && -x $dir/$name ]]; then executable=$dir/$name; break; fi
+  done
+  if [[ -z $executable ]]; then echo "Missing executable: $name" >&2; exit 127; fi
+fi
+# Help, completion and version probes run during shell startup.
+case ${1:-} in
+  --help|-h|--version|-V|version|completions|completion) exec "$executable" "$@" ;;
+esac
+if [[ $name == brew ]]; then
+  case ${1:-} in
+    install|upgrade|fetch|pull|tap|bundle|update|reinstall) ;;
+    *) exec "$executable" "$@" ;;
+  esac
+fi
+[[ $profile =~ ^[a-z0-9-]+$ ]] || exit 2
+refs="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/secrets/$profile.env"
+if [[ ! -f $refs ]]; then echo "Unknown credential profile: $profile" >&2; exit 2; fi
+
+# Keep explicit caller credentials (including CI credentials) in effect.
+missing=0
+while IFS='=' read -r key value; do
+  [[ -n $key && $key != \#* ]] || continue
+  if [[ -z ${!key:-} ]]; then missing=1; break; fi
+done < "$refs"
+if [[ $profile != agents && $missing == 0 ]]; then exec "$executable" "$@"; fi
+if [[ $profile == agents && -n ${LANGFUSE_MCP_AUTH:-} && -n ${LINEAR_API_KEY:-} ]]; then exec "$executable" "$@"; fi
+if [[ $profile == agents ]]; then
+  set -- /bin/sh -c 'set -eu
+    LANGFUSE_MCP_AUTH="Basic $(printf %s "$LANGFUSE_PUBLIC_KEY:$LANGFUSE_SECRET_KEY" | /usr/bin/base64 | tr -d "\n")"
+    export LANGFUSE_MCP_AUTH
+    unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY
+    exec "$@"' dotfiles-agent "$executable" "$@"
+else
+  set -- "$executable" "$@"
+fi
+exec "$bin_dir/dotfiles-op" run --no-masking --env-file="$refs" -- /usr/bin/env -u OP_SERVICE_ACCOUNT_TOKEN -u SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN "$@"

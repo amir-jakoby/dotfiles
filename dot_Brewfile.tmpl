@@ -3,7 +3,9 @@
 
 # Taps
 tap "goreleaser/tap"
+{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
 tap "hashicorp/tap"
+{{ end -}}
 tap "robusta-dev/krr"
 
 # Core tools
@@ -15,20 +17,20 @@ brew "gh"
 # Shell
 brew "zsh"
 brew "starship"
+{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
 brew "sesh"
+{{ end -}}
 brew "fd"
+{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
 brew "direnv"
+{{ end -}}
 brew "fzf"
 brew "bat"
 brew "ripgrep"
 brew "tree"
 
 # Dev tools
-brew "go"
-brew "node"
-brew "python@3.13"
 brew "uv"
-brew "rust"
 npm "@earendil-works/pi-coding-agent"
 
 # Kubernetes
@@ -45,7 +47,11 @@ brew "granted"
 brew "chamber"
 
 # Infrastructure
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+brew "tfenv"
+{{ else -}}
 brew "hashicorp/tap/terraform"
+{{ end -}}
 brew "atmos"
 
 # Utilities
@@ -66,7 +72,9 @@ brew "yazi"        # Terminal file manager
 # Casks
 cask "1password"
 cask "1password-cli"
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 cask "ghostty"
+{{ end -}}
 cask "arc"
 cask "cursor"
 cask "raycast"

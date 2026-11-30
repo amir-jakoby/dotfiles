@@ -20,19 +20,7 @@ Complete guide to managing this dotfiles setup.
 
 ### Fresh Machine
 
-```bash
-# Install Homebrew
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-
-# Install chezmoi + 1Password CLI
-brew install chezmoi 1password-cli
-
-# Bootstrap 1Password service account
-export OP_SERVICE_ACCOUNT_TOKEN="<sawmills-sa-token>"
-
-# Clone and apply
-chezmoi init --apply amir-jakoby
-```
+Follow the role selection and credential bootstrap in [the quick start](README.md).
 
 ### Existing Machine (Update)
 
@@ -48,11 +36,12 @@ Located at `~/.config/chezmoi/chezmoi.toml`:
 
 ```toml
 [onepassword]
-  command = "op"
+  # init sets the absolute path to the source checkout’s dotfiles-op launcher.
   mode = "service"
   prompt = false
 
 [data]
+  hostRole = "macbook"  # mini enables fleet-specific targets
   machine = "personal"  # or "work"
   email = "amirjak@gmail.com"
   name = "Amir Jakoby"
@@ -70,51 +59,7 @@ export CORP_PROXY=http://proxy.corp:8080
 
 ## Managing Secrets
 
-### Adding a New Secret
-
-1. Create in 1Password (use vault ID to avoid ambiguity with duplicate vault names):
-   ```bash
-   op item create --vault twc5qlrgqquiaworifv5eczvhy --category "API Credential" \
-     --title "ServiceName" "token=your-secret-value"
-   ```
-
-2. Reference in template (`.tmpl` file) using vault ID:
-   ```bash
-   export SERVICE_TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/ServiceName/token" | quote }}
-   ```
-
-3. Apply:
-   ```bash
-   chezmoi apply
-   ```
-
-### Listing Secrets
-
-```bash
-op item list --vault twc5qlrgqquiaworifv5eczvhy
-```
-
-### Updating a Secret
-
-1. Update in 1Password (UI or CLI):
-   ```bash
-   op item edit "ServiceName" --vault twc5qlrgqquiaworifv5eczvhy "token=new-value"
-   ```
-
-2. Re-apply dotfiles:
-   ```bash
-   chezmoi apply
-   ```
-
-### Current Secrets Inventory
-
-| Item | Fields | Used In |
-|------|--------|---------|
-| GPG | `key-id` | `.gitconfig` |
-| GitHub | `email` | `.gitconfig` |
-| GitHub Tokens | `approver-token` | `.zshenv` |
-| GoReleaser | `key` | `.zshenv` |
-| Clerk | `staging`, `preprod`, `prod` | `.zshenv` |
+Application credentials use the per-command reference files and launcher described in [the README](README.md#application-credentials). Keep package and project runtime ownership in [the managed manifests](README.md#project-runtimes).
 
 ## Managing Files
 
@@ -201,19 +146,9 @@ chezmoi verify
 
 ## Troubleshooting
 
-### 1Password Service Account Not Set
+### 1Password bootstrap
 
-```bash
-# Set the SA token (already exported in ~/.zshenv after first apply)
-export OP_SERVICE_ACCOUNT_TOKEN="<sawmills-sa-token>"
-chezmoi apply
-```
-
-### Template Syntax Error
-
-```bash
-chezmoi execute-template < ~/.local/share/chezmoi/dot_zshenv.tmpl
-```
+Check the private bootstrap file from the README and run `op whoami` to verify access. Use `python3 .tests/bootstrap.py` to test source templates without credentials.
 
 ### Diff Shows Unexpected Changes
 
@@ -280,8 +215,8 @@ git push
 | Source | Target | Description |
 |--------|--------|-------------|
 | `dot_gitconfig.tmpl` | `~/.gitconfig` | Git config (GPG key, email from 1Password) |
-| `dot_zshenv.tmpl` | `~/.zshenv` | Environment variables + secrets |
-| `dot_zshrc` | `~/.zshrc` | Zsh interactive shell config |
+| `private_dot_zshenv.tmpl` | `~/.zshenv` | Shell environment and runtime paths |
+| `dot_zshrc.tmpl` | `~/.zshrc` | Zsh interactive shell config |
 | `dot_zpreztorc` | `~/.zpreztorc` | Prezto module configuration |
 | `private_dot_config/starship.toml` | `~/.config/starship.toml` | Starship prompt theme |
 | `private_dot_config/ghostty/config` | `~/.config/ghostty/config` | Ghostty terminal settings |

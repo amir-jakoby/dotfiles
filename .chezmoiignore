@@ -12,6 +12,8 @@ TLDR.md
 .config/ghostty
 {{ end }}
 
+{{ if ne (default "macbook" (get . "hostRole")) "mini" }}
+.local/share/dotfiles/bin/goplaces
 # These hooks and pane-control scripts belong to the mini.
 .codex
 .tmux-agent-*
@@ -19,5 +21,23 @@ TLDR.md
 executable_bin/tmux-agent-*
 .config/tmux/tmux.conf
 
+{{ else }}
+.config/ghostty/themes/herdr-ghostty
+.pi/agent/models.json
+.local/share/dotfiles/bin/pi
+.local/share/dotfiles/bin/brew
+.config/dotfiles/secrets/brew.env
+.config/dotfiles/secrets/pearl.env
+.zsh/aws-sso.zsh
+{{ end }}
+
+# Local source backups are never deployment targets.
+**/*.bak-*
+**/*.bak.*
+*.bak-*
+*.bak.*
+
 # Installed with the other skills from agent-scripts.
+{{ if ne (default "macbook" (get . "hostRole")) "mini" }}
 .config/opencode/skills
+{{ end }}

@@ -1,0 +1,11 @@
+name: Dotfiles bootstrap
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  profiles:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v chezmoi || brew install chezmoi
+      - run: python3 .tests/bootstrap.py
