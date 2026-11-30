@@ -5,4 +5,6 @@ python = "3.13.18"
 rust = "1.100.1"
 
 [settings]
+# Preserve ~/go/bin for user-installed CLIs across compiler versions.
+go.set_gobin = false
 idiomatic_version_file_enable_tools = ["go", "node", "python", "rust"]

@@ -31,6 +31,8 @@ brew "tree"
 
 # Dev tools
 brew "uv"
+# Host-wide npm CLIs keep the same prefix when mise switches project Node.
+ENV["npm_config_prefix"] = HOMEBREW_PREFIX.to_s
 npm "@earendil-works/pi-coding-agent"
 
 # Kubernetes
