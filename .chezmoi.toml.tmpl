@@ -5,10 +5,9 @@
 {{- $role := promptChoiceOnce . "hostRole" "Dotfiles host role" (list "macbook" "mini") "macbook" -}}
 sourceDir = {{ .chezmoi.sourceDir | quote }}
 
-[onepassword]
+[secret]
   command = {{ joinPath .chezmoi.sourceDir "dot_local/share/dotfiles/bin/executable_dotfiles-op" | quote }}
-  mode = "service"
-  prompt = false
+  args = ["read", "--no-newline"]
 
 [data]
   hostRole = {{ $role | quote }}

@@ -20,7 +20,7 @@ def check_profile(root, role):
     fake = root / "bin"
     fake.mkdir()
     for name, body in {
-        "op": "echo fixture-value",
+        "op": 'test "$1" = read && test "$2" = --no-newline && test -n "$3" && echo fixture-value',
         "brew": 'echo call >> "$PROBE_LOG"; test -f "$PROBE_READY"',
         "mise": "exit 0",
     }.items():
@@ -28,11 +28,10 @@ def check_profile(root, role):
         program.write_text("#!/bin/sh\n" + body + "\n")
         program.chmod(0o755)
     config = root / "config.toml"
-    cfg = ('[onepassword]\ncommand = "' + str(fake / "op") + '"\nmode = "service"\n'
-           '[data]\nmachine="personal"\nname="Tester"\nemail="fixture@example.invalid"\n')
+    cfg = '[data]\nmachine="personal"\nname="Tester"\nemail="fixture@example.invalid"\n'
     config.write_text(cfg + (f'hostRole="{role}"\n' if role else ""))
     env = {"HOME": str(home), "USER": "fixture", "PATH": str(fake) + ":/usr/bin:/bin",
-           "OP_SERVICE_ACCOUNT_TOKEN": "fixture", "PROBE_LOG": str(root / "calls"),
+           "PROBE_LOG": str(root / "calls"),
            "PROBE_READY": str(root / "ready"), "XDG_CACHE_HOME": str(root / "cache"),
            "XDG_CONFIG_HOME": str(root / "xdg"), "XDG_DATA_HOME": str(root / "data")}
     def cm(*args, check=True):
@@ -42,6 +41,15 @@ def check_profile(root, role):
         if check and proc.returncode:
             raise RuntimeError(proc.stderr)
         return proc
+    # Exercise the production secret configuration with no token in chezmoi's environment.
+    rendered = cm("execute-template", "--init", "--promptChoice", "hostRole=" + (role or "macbook"), "--file",
+                  source / ".chezmoi.toml.tmpl").stdout
+    launcher = str(source / "dot_local/share/dotfiles/bin/executable_dotfiles-op")
+    assert launcher in rendered
+    if not role:
+        rendered = "\n".join(line for line in rendered.splitlines() if not line.strip().startswith("hostRole ="))
+    config.write_text(rendered.replace(launcher, str(fake / "op")))
+    assert cm("cat", home / ".env.private").stdout.count("fixture-value") == 2
     names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     is_mini = role == "mini"
     for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
@@ -79,7 +87,7 @@ def check_profile(root, role):
     refs.parent.mkdir(parents=True, exist_ok=True)
     cm("apply", "--exclude", "externals,scripts", launcher_dir, refs)
     attached = dict(env, XDG_CONFIG_HOME=str(home / ".config"), DD_API_KEY="fixture",
-                    DD_APP_KEY="fixture", SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN="fixture")
+                    DD_APP_KEY="fixture", OP_SERVICE_ACCOUNT_TOKEN="fixture", SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN="fixture")
     subprocess.run([launcher_dir / "dotfiles-with", "datadog", "/bin/sh", "-c",
                     'test -n "$DD_API_KEY" && test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" && '
                     'test -z "${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}"'], env=attached, check=True)

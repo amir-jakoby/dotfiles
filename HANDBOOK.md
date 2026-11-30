@@ -35,10 +35,10 @@ chezmoi update  # Pull latest and apply
 Located at `~/.config/chezmoi/chezmoi.toml`:
 
 ```toml
-[onepassword]
+[secret]
   # init sets the absolute path to the source checkout’s dotfiles-op launcher.
-  mode = "service"
-  prompt = false
+  command = "/path/to/dotfiles/dot_local/share/dotfiles/bin/executable_dotfiles-op"
+  args = ["read", "--no-newline"]
 
 [data]
   hostRole = "macbook"  # mini enables fleet-specific targets
@@ -105,8 +105,8 @@ mv dot_config private_dot_config
 | `{{ .chezmoi.os }}` | OS (`darwin`, `linux`) |
 | `{{ .chezmoi.hostname }}` | Machine hostname |
 | `{{ .chezmoi.username }}` | Current username |
-| `{{ onepasswordRead "op://..." }}` | 1Password secret |
-| `{{ onepasswordRead "..." \| quote }}` | Secret with shell quoting |
+| `{{ secret "op://..." }}` | 1Password secret |
+| `{{ secret "..." \| quote }}` | Secret with shell quoting |
 | `{{ if eq .machine "work" }}...{{ end }}` | Conditional block |
 
 ## Common Tasks
@@ -241,6 +241,6 @@ For automated environments without 1Password:
    {{ if env "CI" }}
    export TOKEN=$GITHUB_TOKEN
    {{ else }}
-   export TOKEN={{ onepasswordRead "op://twc5qlrgqquiaworifv5eczvhy/..." }}
+   export TOKEN={{ secret "op://twc5qlrgqquiaworifv5eczvhy/..." }}
    {{ end }}
    ```
