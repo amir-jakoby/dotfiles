@@ -49,9 +49,13 @@ def check_profile(root, role):
     if not role:
         rendered = "\n".join(line for line in rendered.splitlines() if not line.strip().startswith("hostRole ="))
     config.write_text(rendered.replace(launcher, str(fake / "op")))
-    assert cm("cat", home / ".env.private").stdout.count("fixture-value") == 2
-    names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     is_mini = role == "mini"
+    private = cm("cat", home / ".env.private").stdout
+    assert private.count("fixture-value") == (4 if is_mini else 2)
+    # The mini fleet tools and launchd watchers need these keys in every shell.
+    for key in ("LINEAR_API_KEY", "PAGERDUTY_TOKEN"):
+        assert (f'export {key}="fixture-value"' in private) == is_mini, key
+    names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
                   ".config/tmux/tmux.conf", "bin/tmux-agent-metadata"]:
         assert (fleet in names) == is_mini, fleet
@@ -65,6 +69,7 @@ def check_profile(root, role):
     cm("apply", "--exclude", "externals,scripts", *selected)
     assert (home / ".zshenv").stat().st_mode & 0o777 == 0o600
     assert "fixture-value" not in (home / ".zshenv").read_text()
+    assert 'source "$HOME/.env.private"' in (home / ".zshenv").read_text()
     for name, target in [("private_config", ".config/ghostty/config"), ("settings.json", ".pi/agent/settings.json"),
                          ("dot_tmux.conf", ".tmux.conf")]:
         expected = source / ".chezmoitemplates" / (role or "macbook") / name
