@@ -66,13 +66,21 @@ The bootstrap credential lives on each host in `~/.config/chezmoi/op-service-tok
 
 Most tools keep their usual command names. For scripts or alternate accounts, use `dotfiles-with datadog COMMAND`, `dotfiles-with clerk-staging COMMAND`, or `dotfiles-with github-amir gh ...`. To add a consumer, add an env file containing references and run the command with its profile. Rotate the value in 1Password.
 
+Last30days owns its browser consent, setup choices, and custom settings in `~/.config/last30days/.env`. Chezmoi refreshes five credential fields from 1Password and sets mode `0600`. On a fresh Mac, run last30days setup to choose browser access.
+
+## Cursor and Prezto
+
+On macOS, apply provisions Cursor’s settings and keybinding links before the editor’s first launch. An existing regular file or custom link in `~/Library/Application Support/Cursor/User` takes precedence. To adopt the managed configuration later, reconcile the contents with `~/.config/cursor`, move the old file to a backup, and apply again.
+
+The MacBook’s completion colors are set in the managed `.zshrc` after Prezto loads. The mini uses Prezto’s own colors. Verify both profiles in fresh interactive terminals when updating the recursive Prezto checkout.
+
 ## Project runtimes
 
 Mise provides the default Node, Python, Go and Rust runtimes. Existing project pins in `.nvmrc`, `.node-version`, `.python-version`, `go.mod`, `rust-toolchain.toml` and mise configs take precedence as supported by the backend. Run `mise install` in a checkout to install its tools and `mise current` to inspect the selection. The Rust backend uses rustup to install the chosen compiler and components. Use `mise exec -- COMMAND` in CI. Keep Terraform and application package ownership in the per-host Brewfile.
 
 ## Verify a change
 
-Run `python3 .tests/bootstrap.py` in the source tree. It uses temporary homes and synthetic credentials. On each Mac, check the full Brewfile with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"`. A changed Brewfile installs missing packages and propagates failures for retry. Use `brew bundle upgrade` separately for upgrades.
+Run `python3 .tests/bootstrap.py` in the source tree. It clones a fixture repository through `chezmoi init --apply` in temporary homes with synthetic credentials. CI runs it on the version in `.chezmoiversion` and the latest stable release. On each Mac, check the full Brewfile with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"`. A changed Brewfile installs missing packages and propagates failures for retry. Use `brew bundle upgrade` separately for upgrades.
 
 ## Prerequisites
 

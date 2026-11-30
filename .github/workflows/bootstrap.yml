@@ -5,7 +5,34 @@ permissions:
 jobs:
   profiles:
     runs-on: macos-latest
+    strategy:
+      matrix:
+        chezmoi: [minimum, stable]
     steps:
       - uses: actions/checkout@v4
-      - run: command -v chezmoi || brew install chezmoi
+      - name: Install chezmoi
+        env:
+          RELEASE: ${{ matrix.chezmoi }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$(cat .chezmoiversion)"
+          if [[ "$RELEASE" == stable ]]; then
+            tag=$(gh api repos/twpayne/chezmoi/releases/latest --jq .tag_name)
+          fi
+          case "$(uname -m)" in
+            arm64) arch=arm64 ;;
+            x86_64) arch=amd64 ;;
+            *) exit 1 ;;
+          esac
+          archive="chezmoi_${tag#v}_darwin_${arch}.tar.gz"
+          checksums="chezmoi_${tag#v}_checksums.txt"
+          mkdir "$RUNNER_TEMP/chezmoi-bin"
+          cd "$RUNNER_TEMP/chezmoi-bin"
+          gh release download "$tag" -R twpayne/chezmoi -p "$archive" -p "$checksums"
+          awk -v name="$archive" '$2 == name {print; found=1} END {if (!found) exit 1}' "$checksums" | shasum -a 256 -c -
+          tar -xzf "$archive" chezmoi
+          ./chezmoi --version
+          echo "$PWD" >> "$GITHUB_PATH"
       - run: python3 .tests/bootstrap.py
