@@ -23,6 +23,9 @@ fi
 [ -n "$EVENT" ] || exit 0
 
 PANE_ID="${TMUX_PANE:-}"
+if [ -z "${TMUX:-}" ] && [ -z "$PANE_ID" ]; then
+    exit 0
+fi
 [ -n "$PANE_ID" ] || PANE_ID=$(tmux display-message -p '#{pane_id}' 2>/dev/null || echo "")
 [ -n "$PANE_ID" ] || exit 0
 
@@ -115,7 +118,7 @@ fi
 PLUGIN_DIR="${TMUX_AGENT_INDICATOR_DIR:-$HOME/.tmux/plugins/tmux-agent-indicator}"
 STATE_SCRIPT="$PLUGIN_DIR/scripts/agent-state.sh"
 if [ -n "$STATE" ] && [ -n "${TMUX:-}" ] && [ -x "$STATE_SCRIPT" ]; then
-    TMUX_PANE="$PANE_ID" bash "$STATE_SCRIPT" --agent codex --state "$STATE"
+    TMUX_PANE="$PANE_ID" bash "$STATE_SCRIPT" --agent codex --state "$STATE" || true
 fi
 
 exit 0

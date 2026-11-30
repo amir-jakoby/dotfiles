@@ -44,7 +44,7 @@ def check_profile(root, role):
         return proc
     names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     is_mini = role == "mini"
-    for fleet in [".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
+    for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
                   ".config/tmux/tmux.conf", "executable_bin/tmux-agent-metadata"]:
         assert (fleet in names) == is_mini, fleet
     assert (".pi/agent/models.json" in names) != is_mini
@@ -63,6 +63,14 @@ def check_profile(root, role):
         assert expected.read_bytes() == (home / target).read_bytes(), target
     for shellfile in (".zshenv", ".zshrc", ".zprofile"):
         subprocess.run(["/bin/zsh", "-fn", str(home / shellfile)], env=env, check=True)
+    if is_mini:
+        registry = home / ".codex/hooks.json"
+        registry.parent.mkdir(parents=True)
+        cm("apply", registry)
+        assert registry.exists()
+        registry.write_text('{"hooks":{"SessionStart":[]}}')
+        cm("apply", registry)
+        assert registry.read_text() == '{"hooks":{"SessionStart":[]}}'
     # Previously opened shells may still have exported the bootstrap token.
     # A pre-authenticated application must never inherit it through the launcher.
     launcher_dir = home / ".local/share/dotfiles/bin"

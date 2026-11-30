@@ -17,7 +17,7 @@ mkdir -p ~/.config/chezmoi
 chezmoi init --apply amir-jakoby
 ```
 
-`hostRole` defaults to `macbook`. The mini profile enables its fleet-specific tmux and Codex files. Each role has its own Ghostty and Pi settings. The two roles can share the same `machine = "personal"` value.
+`hostRole` defaults to `macbook`. The mini profile enables its fleet-specific tmux and Codex files. Chezmoi seeds the mini’s Codex hook registry on first install. Later applies preserve the active registry maintained by Herdr and other hook installers. Each role has its own Ghostty and Pi settings. The two roles can share the same `machine = "personal"` value.
 
 ## What's Included
 
