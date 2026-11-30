@@ -53,7 +53,7 @@ def check_profile(root, role):
     names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     is_mini = role == "mini"
     for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
-                  ".config/tmux/tmux.conf", "executable_bin/tmux-agent-metadata"]:
+                  ".config/tmux/tmux.conf", "bin/tmux-agent-metadata"]:
         assert (fleet in names) == is_mini, fleet
     assert (".pi/agent/models.json" in names) != is_mini
     assert not any(".bak" in name for name in names)
@@ -72,6 +72,10 @@ def check_profile(root, role):
     for shellfile in (".zshenv", ".zshrc", ".zprofile"):
         subprocess.run(["/bin/zsh", "-fn", str(home / shellfile)], env=env, check=True)
     if is_mini:
+        helper = home / "bin/tmux-agent-metadata"
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        cm("apply", helper)
+        assert os.access(helper, os.X_OK)
         registry = home / ".codex/hooks.json"
         registry.parent.mkdir(parents=True)
         cm("apply", registry)

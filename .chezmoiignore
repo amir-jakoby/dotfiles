@@ -18,8 +18,8 @@ TLDR.md
 .codex
 .tmux-agent-*
 .tmux-pane-log.sh
-executable_bin/tmux-agent-*
-.config/tmux/tmux.conf
+bin/tmux-agent-*
+.config/tmux
 
 {{ else }}
 .config/ghostty/themes/herdr-ghostty
