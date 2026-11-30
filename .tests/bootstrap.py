@@ -63,6 +63,18 @@ def check_profile(root, role):
         assert expected.read_bytes() == (home / target).read_bytes(), target
     for shellfile in (".zshenv", ".zshrc", ".zprofile"):
         subprocess.run(["/bin/zsh", "-fn", str(home / shellfile)], env=env, check=True)
+    # Previously opened shells may still have exported the bootstrap token.
+    # A pre-authenticated application must never inherit it through the launcher.
+    launcher_dir = home / ".local/share/dotfiles/bin"
+    launcher_dir.parent.mkdir(parents=True, exist_ok=True)
+    refs = home / ".config/dotfiles/secrets"
+    refs.parent.mkdir(parents=True, exist_ok=True)
+    cm("apply", "--exclude", "externals,scripts", launcher_dir, refs)
+    attached = dict(env, XDG_CONFIG_HOME=str(home / ".config"), DD_API_KEY="fixture",
+                    DD_APP_KEY="fixture", SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN="fixture")
+    subprocess.run([launcher_dir / "dotfiles-with", "datadog", "/bin/sh", "-c",
+                    'test -n "$DD_API_KEY" && test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" && '
+                    'test -z "${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}"'], env=attached, check=True)
     bundle = (home / ".Brewfile").read_text()
     assert ('cask "ghostty"' in bundle) == is_mini
     assert ('brew "tfenv"' in bundle) == is_mini
