@@ -1,4 +1,4 @@
-if [[ -o interactive ]]; then
+if [[ -o interactive && -t 0 && -t 1 && ( ${TERM_PROGRAM:-} == iTerm.app || -n ${ITERM_ENABLE_SHELL_INTEGRATION_WITH_TMUX:-} ) ]]; then
   if [ "$ITERM_ENABLE_SHELL_INTEGRATION_WITH_TMUX""$TERM" != "screen" -a "$ITERM_SHELL_INTEGRATION_INSTALLED" = "" ]; then
     ITERM_SHELL_INTEGRATION_INSTALLED=Yes
     ITERM2_SHOULD_DECORATE_PROMPT="1"

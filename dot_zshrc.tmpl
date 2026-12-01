@@ -34,12 +34,6 @@ function {
   # Load zprezto if it's installed
   if [[ -s "${ZDOTDIR:-$HOME}/.zprezto/init.zsh" ]]; then
     source "${ZDOTDIR:-$HOME}/.zprezto/init.zsh"
-{{- if eq (default "macbook" (get . "hostRole")) "macbook" }}
-    # fzf-tab displays these completion descriptions using ANSI colors.
-    zstyle ':completion:*:descriptions' format $' \e[33m-- %d --\e[0m'
-    zstyle ':completion:*:messages' format $' %F{purple} \e[33m-- %d --\e[0m%f'
-    zstyle ':completion:*' format $' \e[33m-- %d --\e[0m'
-{{- end }}
   fi
 
   local config
@@ -49,6 +43,12 @@ function {
     esac
     source "${config}"
   done
+{{- if eq (default "macbook" (get . "hostRole")) "macbook" }}
+  # fzf-tab displays these completion descriptions using ANSI colors.
+  zstyle ':completion:*:descriptions' format $' \e[33m-- %d --\e[0m'
+  zstyle ':completion:*:messages' format $' %F{purple} \e[33m-- %d --\e[0m%f'
+  zstyle ':completion:*' format $' \e[33m-- %d --\e[0m'
+{{- end }}
 }
 
 # Load optional Prezto modules shortly after prompt is ready.

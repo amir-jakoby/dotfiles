@@ -5,7 +5,7 @@
 #
 
 # Homebrew fzf installation
-if [[ -d /opt/homebrew/opt/fzf ]]; then
+if [[ -o zle && -t 0 && -t 1 && -d /opt/homebrew/opt/fzf ]]; then
   # Key bindings (Ctrl+R history, Ctrl+T files, Alt+C cd)
   source /opt/homebrew/opt/fzf/shell/key-bindings.zsh
 
@@ -24,7 +24,7 @@ if command -v fd &> /dev/null; then
 fi
 
 # fzf-tab: Replace zsh's default completion menu with fzf
-if [[ -f ~/.zsh/plugins/fzf-tab/fzf-tab.plugin.zsh ]]; then
+if [[ -o zle && -t 0 && -t 1 && -f ~/.zsh/plugins/fzf-tab/fzf-tab.plugin.zsh ]]; then
   source ~/.zsh/plugins/fzf-tab/fzf-tab.plugin.zsh
   
   # Basic settings

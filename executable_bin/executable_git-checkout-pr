@@ -1,49 +1,23 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-#
-# Generate usage menu.
-#
-
-_usage() {
-  echo "\
-usage: git-checkout-pr <pull-request-id>
-   or: git-checkout-pr <pull-request-id> <branch>
-
-    -h, --help            show this help menu
-"
-}
-
-#
-# Main.
-#
-# $1 | The ID of the PR.
-# $2 | A branch name to check out into. Optional.
-#
-
-_git-checkout-pr() {
-  id="$1"
-  branch="${2:-pr/${id}}"
-
-  if [[ -z "${id}" ]]; then
-    _usage
-    exit 129
+usage() { echo 'usage: git checkout-pr <pull-request-id> [branch]'; }
+case ${1:-} in ''|-h|--help|help|'?') usage; exit 0 ;; esac
+if (( $# > 2 )) || ! [[ $1 =~ ^[0-9]+$ ]]; then
+  usage >&2
+  exit 2
+fi
+branch=${2:-pr/$1}
+git check-ref-format "refs/heads/$branch" && [[ $branch != -* ]] || exit 2
+git fetch --no-tags origin "refs/pull/$1/head"
+tip=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  if ! git merge-base --is-ancestor "refs/heads/$branch" "$tip"; then
+    echo "Branch $branch diverged from PR $1. Choose a new local branch to review it." >&2
+    exit 1
   fi
-
-  git fetch origin "pull/${id}/head:${branch}" > /dev/null
-
-  if [[ "$?" = 128 ]]; then
-    echo "Error: Pull request ${id} does not exist"
-    exit 128
-  fi
-
-  git checkout "${branch}"
-}
-
-#
-# Parse options and start.
-#
-
-case "$1" in
-  ''|'?'|-h|help|--help) shift; _usage "$@";;
-  *) _git-checkout-pr "$@";;
-esac
+  git switch --no-guess "$branch"
+  git merge --ff-only "$tip"
+else
+  git switch -c "$branch" "$tip"
+fi
