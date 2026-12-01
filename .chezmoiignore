@@ -19,9 +19,14 @@ TLDR.md
 .tmux-agent-*
 .tmux-pane-log.sh
 bin/tmux-agent-*
+bin/agent-status
+bin/agent-sidebar
 .config/tmux
 
 {{ else }}
+# The mini uses the agent-scripts instructions and the active plugin defaults.
+.config/opencode/AGENTS.md
+.config/opencode/oh-my-opencode.json
 .config/ghostty/themes/herdr-ghostty
 .pi/agent/models.json
 .local/share/dotfiles/bin/pi
@@ -38,6 +43,4 @@ bin/tmux-agent-*
 *.bak.*
 
 # Installed with the other skills from agent-scripts.
-{{ if ne (default "macbook" (get . "hostRole")) "mini" }}
 .config/opencode/skills
-{{ end }}

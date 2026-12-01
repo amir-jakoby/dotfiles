@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+SESSION="${1:-Code}"
+SUMMARY_FILE="$HOME/.tmux-agent-summaries.json"
+INTERACTIVE="${AGENT_STATUS_WAIT:-}"
+
+if ! tmux list-windows -t "$SESSION" >/dev/null 2>&1; then
+  echo "Session '$SESSION' not found"
+  exit 1
+fi
+
+export TERM="${TERM:-xterm-256color}"
+
+G="\033[32m"
+Y="\033[33m"
+R="\033[31m"
+BL="\033[34m"
+C="\033[36m"
+MG="\033[35m"
+D="\033[2m"
+B="\033[1m"
+N="\033[0m"
+
+build_lines() {
+  local indices
+  indices=$(tmux list-windows -t "$SESSION" -F '#{window_index}')
+
+  for idx in $indices; do
+    local name pane_path pane_cmd
+    name=$(tmux display-message -t "$SESSION:$idx" -p '#{window_name}' 2>/dev/null || echo "?")
+    pane_path=$(tmux display-message -t "$SESSION:$idx" -p '#{pane_current_path}' 2>/dev/null || echo "")
+    pane_cmd=$(tmux display-message -t "$SESSION:$idx" -p '#{pane_current_command}' 2>/dev/null || echo "")
+
+    local branch="-" dirty="-" repo_name="-"
+    if [[ -n "$pane_path" ]] && git -C "$pane_path" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      branch=$(git -C "$pane_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "-")
+      local dc
+      dc=$(git -C "$pane_path" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')
+      [[ "$dc" -gt 0 ]] && dirty="${dc}Δ" || dirty="✓"
+      repo_name=$(basename "$(git -C "$pane_path" rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || echo "-")
+    fi
+
+    local full_capture last_lines
+    full_capture=$(tmux capture-pane -t "$SESSION:$idx" -p -S -30 2>/dev/null)
+    last_lines=$(echo "$full_capture" | grep -v '^$' | tail -5)
+
+    local state="?" icon="❓" sc="$D"
+    if echo "$last_lines" | grep -qE "^❯ $|^› $"; then
+      state="IDLE"; icon="💤"; sc="$BL"
+    elif echo "$last_lines" | grep -qiE "bypass permissions|How do you want|proceed\?|Yes.*No|permission|approve|confirm.*Esc"; then
+      state="STUCK"; icon="🔴"; sc="$R"
+    elif echo "$last_lines" | grep -qiE "hit your limit|rate.limit|resets.*am"; then
+      state="RATELIM"; icon="⏳"; sc="$R"
+    elif echo "$last_lines" | grep -qiE "PR.*created|pushed|merged|All.*green|sweep.*complete|ready.*merge"; then
+      state="DONE"; icon="✅"; sc="$C"
+    elif echo "$last_lines" | grep -qE "Explored|Edited|Ran |Read |Created|Searched|Called|Waiting"; then
+      state="WORKING"; icon="⚙️"; sc="$G"
+    elif [[ "$pane_cmd" == "zsh" || "$pane_cmd" == "bash" ]]; then
+      state="SHELL"; icon="🐚"; sc="$D"
+    elif [[ "$pane_cmd" == *codex* || "$pane_cmd" == *claude* ]]; then
+      state="ACTIVE"; icon="🟢"; sc="$G"
+    fi
+
+    local budget="-" bc="$D"
+    local bline
+    bline=$(echo "$full_capture" | grep -oE '[0-9]+% left' | tail -1)
+    if [[ -n "$bline" ]]; then
+      budget=$(echo "$bline" | grep -oE '[0-9]+%')
+      local pv="${budget%\%}"
+      [[ "$pv" =~ ^[0-9]+$ ]] && {
+        [[ $pv -le 10 ]] && bc="$R"
+        [[ $pv -gt 10 && $pv -le 30 ]] && bc="$Y"
+        [[ $pv -gt 30 ]] && bc="$G"
+      }
+    fi
+
+    local summary=""
+    if [[ -f "$SUMMARY_FILE" ]] && command -v jq >/dev/null 2>&1; then
+      summary=$(jq -r --arg k "$idx" '.[$k] // empty' "$SUMMARY_FILE" 2>/dev/null || true)
+    fi
+
+    local rb="${repo_name:0:10}/${branch:0:12}"
+    [[ ${#rb} -gt 22 ]] && rb="${rb:0:21}…"
+
+    # Each window = one fzf entry (index prefix for extraction)
+    printf "${D}%2s${N} %s ${sc}%-7s${N} ${bc}%-5s${N} %-4s ${B}%-18s${N} ${D}%-20s${N}" \
+      "$idx" "$icon" "$state" "$budget" "$dirty" "${name:0:18}" "${rb:0:20}"
+    if [[ -n "$summary" ]]; then
+      printf " ${MG}%s${N}" "${summary:0:60}"
+    fi
+    printf "\n"
+  done
+}
+
+output=$(build_lines)
+
+if [[ "$INTERACTIVE" == "1" ]] && command -v fzf >/dev/null 2>&1; then
+  # Interactive mode with fzf
+  selected=$(echo "$output" | fzf \
+    --ansi \
+    --no-sort \
+    --reverse \
+    --cycle \
+    --header="Agent Dashboard $(date '+%H:%M') │ Enter=jump  Esc=close" \
+    --header-first \
+    --pointer="▶" \
+    --prompt="" \
+    --margin=1,2 \
+    --no-info \
+    --bind='ctrl-r:reload('"$0"' '"$SESSION"' 2>/dev/null | cat)' \
+  ) || exit 0
+
+  # Extract window index from selected line (first non-space number)
+  win_idx=$(echo "$selected" | sed 's/\x1b\[[0-9;]*m//g' | awk '{print $1}')
+  if [[ -n "$win_idx" ]]; then
+    tmux select-window -t "$SESSION:$win_idx"
+  fi
+else
+  # Non-interactive: just print
+  printf "${B}Agent Dashboard${N} ${D}$(date '+%H:%M')${N}\n"
+  printf "${D}$(printf '%.0s─' {1..80})${N}\n"
+  echo "$output"
+fi

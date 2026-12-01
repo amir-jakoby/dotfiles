@@ -10,11 +10,12 @@
   },
   "plugin": [
     "oh-my-openagent@latest",
-    "opencode-antigravity-auth@1.6.0",
+    "opencode-antigravity-auth@{{ if eq (default "macbook" (get . "hostRole")) "mini" }}2.1.0{{ else }}1.6.0{{ end }}",
     "@franlol/opencode-md-table-formatter@0.0.3",
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
     "file:///Users/amirjakoby/.local/share/opencode/anthropic-multi-auth-plugin.mjs",
-    "file:///Users/amirjakoby/.local/share/opencode/openai-codex-multi-auth-plugin.mjs"
+    "file:///Users/amirjakoby/.local/share/opencode/openai-codex-multi-auth-plugin.mjs",
+    "superpowers@git+https://github.com/obra/superpowers.git"
 {{ else -}}
     "file:///Users/amirjakoby/.local/share/opencode/anthropic-multi-auth-plugin.mjs"
 {{ end -}}

@@ -36,4 +36,5 @@ jobs:
           ./chezmoi --version
           echo "$PWD" >> "$GITHUB_PATH"
       - run: command -v tmux >/dev/null || brew install tmux
+      - run: command -v git-lfs >/dev/null || brew install git-lfs
       - run: python3 .tests/bootstrap.py

@@ -9,10 +9,10 @@
 	br = branch
 	ci = commit
 	st = status
-	amend = "!git-amend"
+	amend = commit --amend
 	checkout-pr = "!git-checkout-pr"
 	get-commit-message = "!git log --format=%B -n 1"
-	up = "!git-update"
+	up = "!\"$HOME/executable_bin/git-update\""
 [submodule]
 	recurse = true
 [github]
@@ -73,13 +73,12 @@
 [credential "https://gist.github.com"]
 	helper = 
 	helper = !/opt/homebrew/bin/gh auth git-credential
-{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
 [filter "lfs"]
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
 	clean = git-lfs clean -- %f
-{{ else -}}
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 [include]
 	path = ~/.config/git/dotfiles-local.inc
 {{ end -}}

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise both chezmoi host profiles without a vault, package installs or live targets."""
+import json
 import os
 import re
 from pathlib import Path
@@ -29,6 +30,9 @@ def check_profile(root, role):
         program = fake / name
         program.write_text("#!/bin/sh\n" + body + "\n")
         program.chmod(0o755)
+    lfs = shutil.which("git-lfs")
+    assert lfs, "Install git-lfs to test the clean and smudge filters"
+    (fake / "git-lfs").symlink_to(lfs)
     # Map the installer's standard Homebrew paths into the fixture.
     installer = origin / "run_once_before_10-install-homebrew.sh.tmpl"
     installer.write_text(installer.read_text().replace("/opt/homebrew/bin:/usr/local/bin",
@@ -65,7 +69,8 @@ def check_profile(root, role):
     names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     is_mini = role == "mini"
     for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
-                  ".config/tmux/tmux.conf", "bin/tmux-agent-metadata"]:
+                  ".config/tmux/tmux.conf", "bin/tmux-agent-metadata", ".tmux-pane-log.sh",
+                  "bin/agent-status", "bin/agent-sidebar"]:
         assert (fleet in names) == is_mini, fleet
     assert (".pi/agent/models.json" in names) != is_mini
     assert not any(".bak" in name for name in names)
@@ -109,6 +114,7 @@ def check_profile(root, role):
                     'test -z "${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}"'], env=attached, check=True)
     check_research_preferences(cm, home, is_mini)
     check_cursor_links(cm, home)
+    check_mini_ownership(cm, home, names, is_mini, env)
     helpers = home / "executable_bin"
     expected_helpers = {"ccat", "docker-kill-all", "docker-remove-all-images",
                         "docker-remove-dangling-images", "docker-remove-stopped-images",
@@ -122,11 +128,14 @@ def check_profile(root, role):
     assert ('cask "ghostty"' in bundle) == is_mini
     assert ('brew "tfenv"' in bundle) == is_mini
     assert 'brew "rust"' not in bundle and 'cask "arc"' not in bundle
+    assert 'brew "git-lfs"' in bundle and 'cask "grok-build-app"' in bundle
+    assert 'cask "cursor"' not in bundle
     assert 'brew "tmux"' in bundle and 'brew "sesh"' in bundle
     check_homebrew_installer(cm, root, fake)
     check_credentials(launcher_dir, attached)
     check_completion_refresh(home, root, fake, env)
     check_git_transport(home, env, is_mini)
+    check_git_workflow(root, env)
     check_tmux_plugins(cm, home, root, env, is_mini)
     script_target = home / "10-brew-bundle.sh"
     first = cm("apply", script_target, check=False)
@@ -281,6 +290,71 @@ def check_git_transport(home, env, is_mini):
                                        cwd=home, text=True).strip() == "false"
 
 
+def check_git_workflow(root, env):
+    repo = root / "working"
+    subprocess.run(["git", "init", "-q", "-b", "main", repo], env=env, check=True)
+    def git(*args, check=True):
+        return subprocess.run(["git", *args], cwd=repo, env=env, check=check,
+                              text=True, capture_output=True)
+    git("config", "commit.gpgsign", "false")
+    (repo / ".gitattributes").write_text("*.asset filter=lfs diff=lfs merge=lfs -text\n")
+    (repo / "one.asset").write_text("sample asset\n")
+    git("add", ".gitattributes", "one.asset")
+    pointer = git("show", ":one.asset").stdout
+    assert pointer.startswith("version https://git-lfs.github.com/spec/v1\noid sha256:")
+    git("commit", "-qm", "original")
+    git("amend", "-qm", "revised")
+    assert git("log", "-1", "--format=%s").stdout.strip() == "revised"
+    remote = root / "remote.git"
+    git("init", "-q", "--bare", "-b", "main", remote)
+    git("remote", "add", "origin", remote)
+    git("push", "-qu", "origin", "main")
+    git("up")
+    clone = root / "clone"
+    git("clone", "-q", remote, clone)
+    assert (clone / "one.asset").read_text() == "sample asset\n"
+    git("remote", "set-url", "origin", root / "absent")
+    assert git("up", check=False).returncode != 0
+
+
+def check_mini_ownership(cm, home, names, is_mini, env):
+    for name in ("AGENTS.md", "oh-my-opencode.json"):
+        assert (".config/opencode/" + name in names) != is_mini
+    assert not any(p.startswith(".config/opencode/skills/") for p in names)
+    config = home / ".config/opencode/opencode.json"
+    settings = json.loads(config.read_text())
+    assert ("opencode-antigravity-auth@2.1.0" in settings["plugin"]) == is_mini
+    assert config.stat().st_mode & 0o777 == 0o600
+    if is_mini:
+        settings["plugin"] = ["locally-installed"]
+        settings["model"] = "outdated"
+        settings["localOnly"] = True
+        config.write_text(json.dumps(settings))
+        cm("apply", config)
+        merged = json.loads(config.read_text())
+        assert merged["plugin"] == settings["plugin"] and merged["localOnly"]
+        assert merged["model"] != "outdated"
+        del merged["plugin"]
+        config.write_text(json.dumps(merged))
+        cm("apply", config)
+        assert "plugin" not in json.loads(config.read_text())
+
+    config = home / ".ssh/config"
+    include = "~/.ssh/config.d/mini-fleet.conf"
+    assert (include in config.read_text()) == is_mini
+    if is_mini:
+        snippet = home / ".ssh/config.d/mini-fleet.conf"
+        snippet.parent.mkdir(parents=True, exist_ok=True)
+        snippet.write_text("Match host guarded.invalid\n  ProxyCommand /usr/bin/false\n")
+        # OpenSSH expands ~ using the passwd database, even in a fixture HOME.
+        isolated = home / ".ssh/test-config"
+        isolated.write_text(config.read_text().replace("~/", str(home) + "/"))
+        for host in ("guarded.invalid", "other.invalid"):
+            result = subprocess.check_output(["/usr/bin/ssh", "-G", "-F", isolated, host],
+                                             env=env, text=True, stderr=subprocess.DEVNULL)
+            assert ("proxycommand /usr/bin/false" in result) == (host == "guarded.invalid")
+
+
 def check_tmux_plugins(cm, home, root, env, is_mini):
     # Exercise the real clone/retry path against local Git repos, including versioned plugins.
     origin = root / "origin"
@@ -313,6 +387,19 @@ def check_tmux_plugins(cm, home, root, env, is_mini):
     subprocess.run(server + ["new-session", "-d", "sleep 60"], env=env, check=True)
     try:
         subprocess.run(server + ["source-file", "-n", str(config)], env=env, check=True)
+        if is_mini:
+            for script in (".tmux-pane-log.sh", "bin/agent-status", "bin/agent-sidebar"):
+                assert os.access(home / script, os.X_OK)
+                subprocess.run(["/bin/bash", "-n", home / script], check=True)
+            subprocess.run([home / ".tmux-pane-log.sh", "fixture"], input="sample line\n",
+                           text=True, env=env, check=True)
+            assert "pane=fixture sample line" in (home / ".tmux-agent-output.log").read_text()
+            helpers_env = dict(env, TMUX=str(root / "test.sock") + ",0,0",
+                               PATH=env["PATH"] + ":" + str(Path(tmux).parent), AGENT_STATUS_WAIT="0")
+            session = subprocess.check_output(server + ["display-message", "-p", "#{session_name}"],
+                                              env=env, text=True).strip()
+            output = subprocess.check_output([home / "bin/agent-status", session], env=helpers_env)
+            assert b"Agent Dashboard" in output
     finally:
         subprocess.run(server + ["kill-server"], env=env, check=True)
 

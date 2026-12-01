@@ -1,0 +1,11 @@
+# chezmoi:modify-template
+{{- $defaults := includeTemplate "opencode.json.tmpl" . -}}
+{{- if and (eq (default "macbook" (get . "hostRole")) "mini") (ne (trim .chezmoi.stdin) "") -}}
+{{- /* OpenCode owns the mini's installed plugins. Refresh the declared settings. */ -}}
+{{- $current := mustFromJson .chezmoi.stdin -}}
+{{- $result := deepCopy $current -}}
+{{- range $key, $value := mustFromJson $defaults -}}
+{{- if ne $key "plugin" -}}{{- $_ := set $result $key $value -}}{{- end -}}
+{{- end -}}
+{{- if deepEqual $current $result -}}{{ .chezmoi.stdin }}{{- else -}}{{ $result | toPrettyJson }}{{ "\n" }}{{- end -}}
+{{- else -}}{{ $defaults }}{{- end -}}

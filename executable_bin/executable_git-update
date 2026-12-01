@@ -17,10 +17,13 @@ set -o errexit
 # Colors.
 #
 
-COLOR_BOLD=$(tput bold)
-COLOR_GRAY=$(tput setaf 8)
-COLOR_RESET=$(tput sgr0)
-COLOR_UNDERLINE=$(tput smul)
+COLOR_BOLD='' COLOR_GRAY='' COLOR_RESET='' COLOR_UNDERLINE=''
+if [[ -t 1 && -n ${TERM:-} && ${TERM:-} != dumb ]] && tput sgr0 >/dev/null 2>&1; then
+  COLOR_BOLD=$(tput bold)
+  COLOR_GRAY=$(tput setaf 8)
+  COLOR_RESET=$(tput sgr0)
+  COLOR_UNDERLINE=$(tput smul)
+fi
 
 #
 # Print a separator.
@@ -57,6 +60,8 @@ report() {
 #
 
 FROM=$(git rev-parse HEAD)
-git pull --rebase $@
+git pull --rebase "$@"
 TO=$(git rev-parse HEAD)
-[[ $FROM != $TO ]] && report $FROM $TO
+if [[ $FROM != "$TO" ]]; then
+  report "$FROM" "$TO"
+fi

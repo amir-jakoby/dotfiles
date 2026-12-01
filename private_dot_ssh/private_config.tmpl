@@ -1,3 +1,6 @@
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+Include ~/.ssh/config.d/mini-fleet.conf
+{{ end -}}
 Include ~/.orbstack/ssh/config
 
 Host *

@@ -12,6 +12,7 @@ tap "robusta-dev/krr"
 brew "chezmoi"
 brew "stow"
 brew "git"
+brew "git-lfs"
 brew "gh"
 
 # Shell
@@ -76,7 +77,7 @@ cask "1password-cli"
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 cask "ghostty"
 {{ end -}}
-cask "cursor"
+cask "grok-build-app"
 cask "raycast"
 cask "rectangle"
 cask "slack"
