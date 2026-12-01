@@ -134,35 +134,7 @@ __load_deferred_completions() {
   add-zsh-hook -d precmd __load_deferred_completions 2>/dev/null
 }
 
-__refresh_completion_cache() {
-  local cmd=$1 file=$2 force=${3:-0}
-  (( $+commands[$cmd] )) || return 0
-  if (( force )) || [[ ! -s "$file" ]]; then
-    "$cmd" completion zsh >| "$file" 2>/dev/null
-  fi
-}
-
-zsh-refresh-completions() {
-  __refresh_completion_cache kubectl "$ZSH_COMPLETIONS_DIR/_kubectl" 1
-  __refresh_completion_cache atmos "$ZSH_COMPLETIONS_DIR/_atmos" 1
-  __refresh_completion_cache drata "$ZSH_COMPLETIONS_DIR/_drata" 1
-  __refresh_completion_cache remote-operator "$ZSH_COMPLETIONS_DIR/_remote-operator" 1
-  # sm: skip auto-refresh - dev build in target/debug changes constantly (1.5s to generate)
-  # Run manually when needed: sm completion zsh >| "$ZSH_COMPLETIONS_DIR/_sm"
-  if [[ -x "$HOME/.opencode/bin/opencode" ]] || (( $+commands[opencode] )); then
-    "$HOME/.opencode/bin/opencode" completion >| "$ZSH_COMPLETIONS_DIR/_opencode" 2>/dev/null
-  fi
-  if (( $+commands[clerk] )); then
-    clerk completions zsh >| "$ZSH_COMPLETIONS_DIR/_clerk" 2>/dev/null
-  fi
-}
-
-__refresh_completion_cache kubectl "$ZSH_COMPLETIONS_DIR/_kubectl"
-__refresh_completion_cache atmos "$ZSH_COMPLETIONS_DIR/_atmos"
-__refresh_completion_cache drata "$ZSH_COMPLETIONS_DIR/_drata"
-__refresh_completion_cache remote-operator "$ZSH_COMPLETIONS_DIR/_remote-operator"
-# sm: skip auto-update - dev build in target/debug changes constantly (1.5s to generate)
-# Run manually: sm completion zsh >| "$ZSH_COMPLETIONS_DIR/_sm"
+__refresh_completions 0 || true
 
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_kubectl"
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_atmos"
@@ -178,24 +150,8 @@ if [[ -d "$HOME/.zsh/completions" ]]; then
   fpath=("$HOME/.zsh/completions" $fpath)
 fi
 
-# opencode: yargs completion (PATH added later in this file, so use explicit path check)
-if [[ -x "$HOME/.opencode/bin/opencode" ]] || (( $+commands[opencode] )); then
-  [[ ! -s "$ZSH_COMPLETIONS_DIR/_opencode" ]] && \
-    "$HOME/.opencode/bin/opencode" completion >| "$ZSH_COMPLETIONS_DIR/_opencode" 2>/dev/null
-  __queue_completion_file "$ZSH_COMPLETIONS_DIR/_opencode"
-fi
-
-# clerk uses 'completions' not 'completion'
-if (( $+commands[clerk] )); then
-  [[ ! -s "$ZSH_COMPLETIONS_DIR/_clerk" ]] && \
-    clerk completions zsh >| "$ZSH_COMPLETIONS_DIR/_clerk" 2>/dev/null
-  __queue_completion_file "$ZSH_COMPLETIONS_DIR/_clerk"
-fi
-
-# __refresh_completion_cache helm "$ZSH_COMPLETIONS_DIR/_helm"
-# __refresh_completion_cache oc "$ZSH_COMPLETIONS_DIR/_oc"
-# [[ -s "$ZSH_COMPLETIONS_DIR/_helm" ]] && source "$ZSH_COMPLETIONS_DIR/_helm"
-# [[ -s "$ZSH_COMPLETIONS_DIR/_oc" ]] && source "$ZSH_COMPLETIONS_DIR/_oc"
+__queue_completion_file "$ZSH_COMPLETIONS_DIR/_opencode"
+__queue_completion_file "$ZSH_COMPLETIONS_DIR/_clerk"
 
 #source <(pipenv --completion)  # this is slow so I just pasted the result here:
 #compdef pipenv
@@ -325,23 +281,13 @@ if (( $+commands[openclaw] )); then
   [[ -s "$ZSH_COMPLETIONS_DIR/_openclaw" ]] && source "$ZSH_COMPLETIONS_DIR/_openclaw"
 
   zsh-refresh-openclaw-completion() {
-    local cache="$ZSH_COMPLETIONS_DIR/_openclaw"
-    local tmp="${cache}.$$"
-
-    openclaw completion --shell zsh >| "$tmp" 2>/dev/null
-    local rc=$?
-    if (( rc == 0 )) && [[ -s "$tmp" ]]; then
-      mv "$tmp" "$cache"
-    else
-      rm -f "$tmp"
-    fi
-    return "$rc"
+    __refresh_completion_cache openclaw 1 completion --shell zsh
   }
 fi
 
 # kubie (shell-local Kubernetes context isolation)
 if (( $+commands[kubie] )); then
-  __refresh_completion_cache kubie "$ZSH_COMPLETIONS_DIR/_kubie"
+  __refresh_completion_cache kubie 0 completion zsh
   [[ -s "$ZSH_COMPLETIONS_DIR/_kubie" ]] && source "$ZSH_COMPLETIONS_DIR/_kubie"
 
   alias kb='kubie'

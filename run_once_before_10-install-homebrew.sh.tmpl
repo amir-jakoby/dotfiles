@@ -1,10 +1,11 @@
 #!/bin/bash
-# Install Homebrew if not present (macOS only)
 {{ if eq .chezmoi.os "darwin" -}}
 set -euo pipefail
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if brew --version >/dev/null 2>&1; then exit 0; fi
 
-if ! command -v brew &> /dev/null; then
-  echo "Installing Homebrew..."
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-fi
+installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
+if [[ -z $installer ]]; then echo "Empty Homebrew installer" >&2; exit 1; fi
+/bin/bash -c "$installer"
+brew --version >/dev/null 2>&1 || { echo "Homebrew installer did not install brew" >&2; exit 1; }
 {{ end -}}

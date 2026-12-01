@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise both chezmoi host profiles without a vault, package installs or live targets."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,12 +23,16 @@ def check_profile(root, role):
     fake.mkdir()
     for name, body in {
         "op": 'test "$1" = read && test "$2" = --no-newline && test -n "$3" && echo fixture-value',
-        "brew": 'echo call >> "$PROBE_LOG"; test -f "$PROBE_READY"',
+        "brew": 'if [ "$1" = --version ]; then exit 0; fi; echo call >> "$PROBE_LOG"; test -f "$PROBE_READY"',
         "mise": "exit 0",
     }.items():
         program = fake / name
         program.write_text("#!/bin/sh\n" + body + "\n")
         program.chmod(0o755)
+    # Map the installer's standard Homebrew paths into the fixture.
+    installer = origin / "run_once_before_10-install-homebrew.sh.tmpl"
+    installer.write_text(installer.read_text().replace("/opt/homebrew/bin:/usr/local/bin",
+                                                       str(root / "brew-prefix")))
     config = root / "config.toml"
     env = {"HOME": str(home), "USER": "fixture", "PATH": str(fake) + ":/usr/bin:/bin",
            "PROBE_LOG": str(root / "calls"),
@@ -116,7 +121,13 @@ def check_profile(root, role):
     bundle = (home / ".Brewfile").read_text()
     assert ('cask "ghostty"' in bundle) == is_mini
     assert ('brew "tfenv"' in bundle) == is_mini
-    assert 'brew "rust"' not in bundle
+    assert 'brew "rust"' not in bundle and 'cask "arc"' not in bundle
+    assert 'brew "tmux"' in bundle and 'brew "sesh"' in bundle
+    check_homebrew_installer(cm, root, fake)
+    check_credentials(launcher_dir, attached)
+    check_completion_refresh(home, root, fake, env)
+    check_git_transport(home, env, is_mini)
+    check_tmux_plugins(cm, home, root, env, is_mini)
     script_target = home / "10-brew-bundle.sh"
     first = cm("apply", script_target, check=False)
     assert first.returncode != 0 and (root / "calls").read_text() == "call\n", first.stderr
@@ -124,7 +135,7 @@ def check_profile(root, role):
     cm("apply", script_target)
     cm("apply", script_target)
     assert (root / "calls").read_text() == "call\ncall\n"
-    print((role or "default") + ": init --apply, ownership, modes, shell syntax and Brew retry passed")
+    print((role or "default") + ": bootstrap, role ownership, credentials, completions, Git, tmux and Brew retries passed")
 
 
 def check_research_preferences(cm, home, is_mini):
@@ -172,6 +183,138 @@ def check_cursor_links(cm, home):
     bindings.unlink()
     cm("apply", hook)
     assert bindings.samefile(managed / bindings.name)
+
+
+def check_homebrew_installer(cm, root, fake):
+    hook = root / "home/10-install-homebrew.sh"
+    prefix = root / "brew-prefix"
+    prefix.mkdir()
+    brew = fake / "brew"
+    brew.rename(prefix / "brew")
+    curl = fake / "curl"
+    curl.write_text('#!/bin/sh\necho attempt >> "$HOME/fetches"\nexit 22\n')
+    curl.chmod(0o755)
+    # An installation outside the initial PATH skips the fetch.
+    rendered = cm("cat", hook).stdout
+    subprocess.run(["/bin/bash", "-c", rendered], env={"PATH": str(fake) + ":/usr/bin:/bin",
+                   "HOME": str(root / "home")}, check=True)
+    assert not (root / "home/fetches").exists()
+    (prefix / "brew").rename(root / "parked-brew")
+    assert cm("apply", hook, check=False).returncode != 0
+    curl.write_text('#!/bin/sh\nexit 0\n')
+    assert cm("apply", hook, check=False).returncode != 0
+    curl.write_text('#!/bin/sh\necho "exit 0"\n')
+    assert cm("apply", hook, check=False).returncode != 0
+    curl.write_text('#!/bin/sh\necho \'mv "$HOME/../parked-brew" "$HOME/../brew-prefix/brew"\'\n')
+    cm("apply", hook)
+    assert (prefix / "brew").is_file()
+    (prefix / "brew").rename(brew)
+    assert (root / "home/fetches").read_text() == "attempt\n"
+
+
+def check_credentials(launcher_dir, attached):
+    op = launcher_dir / "dotfiles-op"
+    op.write_text("""#!/bin/bash
+set -eu
+[[ $1 == run && $2 == --no-masking && $3 == -- ]]
+shift 3
+for key in DD_API_KEY DD_APP_KEY LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY; do
+  if [[ ${!key:-} == op://* ]]; then export "$key=resolved"; fi
+done
+exec "$@"
+""")
+    env = {k: v for k, v in attached.items() if k not in ("DD_API_KEY", "DD_APP_KEY")}
+    def launch(profile, keys, assertion):
+        return subprocess.run([launcher_dir / "dotfiles-with", profile, "/bin/sh", "-c", assertion],
+                              env=dict(env, **keys), capture_output=True, text=True)
+    for key in ("DD_API_KEY", "DD_APP_KEY"):
+        r = launch("datadog", {key: "caller"}, "exit 99")
+        assert r.returncode == 2 and "Supply both" in r.stderr
+    assert launch("datadog", {}, 'test "$DD_API_KEY/$DD_APP_KEY" = resolved/resolved').returncode == 0
+    clean = 'test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}${LANGFUSE_PUBLIC_KEY:-}${LANGFUSE_SECRET_KEY:-}"'
+    assert launch("agents", {"LANGFUSE_MCP_AUTH": "caller"},
+                  clean + ' && test "$LANGFUSE_MCP_AUTH/$LINEAR_API_KEY" = caller/resolved').returncode == 0
+    assert launch("agents", {"LINEAR_API_KEY": "caller"},
+                  clean + ' && test "$LINEAR_API_KEY" = caller && test "$LANGFUSE_MCP_AUTH" = "Basic cmVzb2x2ZWQ6cmVzb2x2ZWQ="').returncode == 0
+    assert launch("agents", {"LANGFUSE_PUBLIC_KEY": "partial"}, "exit 99").returncode == 2
+
+
+def check_completion_refresh(home, root, fake, env):
+    cache = root / "completions"
+    cache.mkdir()
+    kubectl = fake / "kubectl"
+    kubectl.write_text("#!/bin/sh\necho broken; exit 3\n")
+    kubectl.chmod(0o755)
+    opencode = fake / "opencode"
+    opencode.write_text('#!/bin/sh\ntest "$1" = completion && echo usable\n')
+    opencode.chmod(0o755)
+    (cache / "_kubectl").write_text("known good\n")
+    def refresh():
+        return subprocess.run(["/bin/zsh", "-fc", 'source "$HOME/.zsh/completion-cache.zsh"; zsh-refresh-completions'],
+                              env=dict(env, ZSH_COMPLETIONS_DIR=str(cache)), capture_output=True)
+    assert refresh().returncode != 0
+    assert (cache / "_kubectl").read_text() == "known good\n"
+    assert (cache / "_opencode").read_text() == "usable\n"
+    kubectl.write_text("#!/bin/sh\nexit 0\n")
+    assert refresh().returncode != 0 and (cache / "_kubectl").read_text() == "known good\n"
+    kubectl.write_text('#!/bin/sh\ntest "$*" = "completion zsh" && echo updated\n')
+    assert refresh().returncode == 0 and (cache / "_kubectl").read_text() == "updated\n"
+    assert sorted(p.name for p in cache.iterdir()) == ["_kubectl", "_opencode"]
+
+
+def check_git_transport(home, env, is_mini):
+    https = "https://github.com/sorin-ionescu/prezto.git"
+    git = ["/usr/bin/git", "-C", str(home.parent / "origin"), "remote"]
+    subprocess.run(git + ["add", "probe", https], env=env, check=True)
+    def remote(*args):
+        return subprocess.check_output(git + ["get-url", *args], env=env, text=True).strip()
+    assert remote("probe") == https
+    assert remote("--push", "probe") == "git@github.com:sorin-ionescu/prezto.git"
+    private = "https://github.com/Sawmills/fixture.git"
+    subprocess.run(git + ["set-url", "probe", private], env=env, check=True)
+    assert remote("probe") == "git@github.com:sawmills/fixture.git"
+    if is_mini:
+        local = home / ".config/git/dotfiles-local.inc"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_text("[commit]\n  gpgsign = false\n")
+        assert subprocess.check_output(["git", "config", "--get", "commit.gpgsign"], env=env,
+                                       cwd=home, text=True).strip() == "false"
+
+
+def check_tmux_plugins(cm, home, root, env, is_mini):
+    # Exercise the real clone/retry path against local Git repos, including versioned plugins.
+    origin = root / "origin"
+    for tag in ("v2.1", "v2.1.3"):
+        subprocess.run(["git", "-c", "tag.gpgsign=false", "tag", tag], cwd=origin, env=env, check=True)
+    config = home / ".tmux.conf"
+    plugins = re.findall(r"^set -g @plugin '([^']+)'", config.read_text(), re.M)
+    assert "tmux-plugins/tpm" in plugins and ("accessd/tmux-agent-indicator" in plugins) == is_mini
+    mirrors = root / "mirrors"
+    last_repo = plugins[-1].split("#")[0]
+    urls = {item.split("#")[0] for item in plugins} | {"catppuccin/tmux"}
+    def mirror(repo):
+        link = mirrors / (repo + ".git")
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(origin)
+    for repo in urls - {last_repo}:
+        mirror(repo)
+    env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="url." + mirrors.as_uri() + "/.insteadOf",
+               GIT_CONFIG_VALUE_0="https://github.com/")
+    hook = home / "30-tmux-plugins.sh"
+    assert cm("apply", hook, check=False).returncode != 0
+    mirror(last_repo)
+    cm("apply", hook)
+    for plugin in plugins:
+        assert (home / ".tmux/plugins" / plugin.split("#")[0].split("/")[-1] / ".git").is_dir()
+    assert (home / ".config/tmux/plugins/catppuccin/tmux/.git").is_dir() == is_mini
+    tmux = shutil.which("tmux")
+    assert tmux, "tmux is required for checking profile syntax"
+    server = [tmux, "-S", str(root / "test.sock"), "-f", "/dev/null"]
+    subprocess.run(server + ["new-session", "-d", "sleep 60"], env=env, check=True)
+    try:
+        subprocess.run(server + ["source-file", "-n", str(config)], env=env, check=True)
+    finally:
+        subprocess.run(server + ["kill-server"], env=env, check=True)
 
 
 if __name__ == "__main__":

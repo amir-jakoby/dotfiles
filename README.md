@@ -4,9 +4,10 @@ Personal macOS environment managed with [chezmoi](https://chezmoi.io) and [1Pass
 
 ## Quick Start (New Machine)
 
+Install [Homebrew](https://brew.sh/) and follow its shell setup instructions before running these commands.
+
 ```bash
-# 1. Install Homebrew + chezmoi
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+# With Homebrew installed and available on PATH
 brew install chezmoi 1password-cli
 
 # Store the service-account bootstrap on this Mac. Run in zsh.
@@ -64,6 +65,8 @@ chezmoi init --apply amir-jakoby
 
 The bootstrap credential lives on each host in `~/.config/chezmoi/op-service-token` with mode `0600`. Chezmoi and the managed `op` command read it when needed. Application profiles in `~/.config/dotfiles/secrets/` contain 1Password references. The launcher resolves one profile for one process and removes the service-account token from the application environment.
 
+Caller-provided credentials take precedence. Supply both Datadog keys together. The same rule applies to the two raw Langfuse keys and to the token aliases in named GitHub profiles. An explicit Langfuse authorization header can be combined with a separately resolved Linear key.
+
 Most tools keep their usual command names. For scripts or alternate accounts, use `dotfiles-with datadog COMMAND`, `dotfiles-with clerk-staging COMMAND`, or `dotfiles-with github-amir gh ...`. To add a consumer, add an env file containing references and run the command with its profile. Rotate the value in 1Password.
 
 Last30days owns its browser consent, setup choices, and custom settings in `~/.config/last30days/.env`. Chezmoi refreshes five credential fields from 1Password and sets mode `0600`. On a fresh Mac, run last30days setup to choose browser access.
@@ -73,6 +76,10 @@ Last30days owns its browser consent, setup choices, and custom settings in `~/.c
 On macOS, apply provisions Cursor’s settings and keybinding links before the editor’s first launch. An existing regular file or custom link in `~/Library/Application Support/Cursor/User` takes precedence. To adopt the managed configuration later, reconcile the contents with `~/.config/cursor`, move the old file to a backup, and apply again.
 
 The MacBook’s completion colors are set in the managed `.zshrc` after Prezto loads. The mini uses Prezto’s own colors. Verify both profiles in fresh interactive terminals when updating the recursive Prezto checkout.
+
+## Terminal plugins
+
+Both Brewfiles install tmux and sesh. On first apply and after a tmux profile changes, chezmoi clones missing plugins listed in the host’s tmux config. TPM manages subsequent plugin updates. The mini also provisions its separate Catppuccin theme. Public GitHub repositories fetch over HTTPS and push via SSH. The mini reads optional Git overrides from `~/.config/git/dotfiles-local.inc` after its managed defaults.
 
 ## Project runtimes
 

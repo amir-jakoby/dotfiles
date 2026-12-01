@@ -60,21 +60,45 @@ fi
 refs="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/secrets/$profile.env"
 if [[ ! -f $refs ]]; then echo "Unknown credential profile: $profile" >&2; exit 2; fi
 
-# Keep explicit caller credentials (including CI credentials) in effect.
-missing=0
-while IFS='=' read -r key value; do
+# Account-bound credentials must come from a single source.
+require_pair() {
+  local first=$1 second=$2
+  if [[ -n ${!first:-} && -z ${!second:-} || -z ${!first:-} && -n ${!second:-} ]]; then
+    echo "Supply both $first and $second, or unset both to use the $profile profile." >&2
+    exit 2
+  fi
+}
+case $profile in
+  datadog) require_pair DD_API_KEY DD_APP_KEY ;;
+  agents) [[ -n ${LANGFUSE_MCP_AUTH:-} ]] || require_pair LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY ;;
+  github-amir) require_pair GH_TOKEN AMIR_GITHUB_TOKEN ;;
+  github-ishai) require_pair GH_TOKEN ISHAI_GITHUB_TOKEN ;;
+  github-yogev) require_pair GH_TOKEN YOGEV_GITHUB_TOKEN ;;
+esac
+
+# op run resolves exported references. Fill only missing variables so the
+# profile cannot override an explicit credential for an independent service.
+needs_op=0
+while IFS='=' read -r key ref || [[ -n $key ]]; do
   [[ -n $key && $key != \#* ]] || continue
-  if [[ -z ${!key:-} ]]; then missing=1; break; fi
+  if [[ $profile == agents && -n ${LANGFUSE_MCP_AUTH:-} && $key == LANGFUSE_* ]]; then continue; fi
+  if [[ -z ${!key:-} ]]; then
+    export "$key=$ref"
+    needs_op=1
+  fi
 done < "$refs"
-if [[ $profile != agents && $missing == 0 ]]; then run_application "$@"; fi
-if [[ $profile == agents && -n ${LANGFUSE_MCP_AUTH:-} && -n ${LINEAR_API_KEY:-} ]]; then run_application "$@"; fi
+
 if [[ $profile == agents ]]; then
   set -- /bin/sh -c 'set -eu
-    LANGFUSE_MCP_AUTH="Basic $(printf %s "$LANGFUSE_PUBLIC_KEY:$LANGFUSE_SECRET_KEY" | /usr/bin/base64 | tr -d "\n")"
-    export LANGFUSE_MCP_AUTH
+    if [ -z "${LANGFUSE_MCP_AUTH:-}" ]; then
+      LANGFUSE_MCP_AUTH="Basic $(printf %s "$LANGFUSE_PUBLIC_KEY:$LANGFUSE_SECRET_KEY" | /usr/bin/base64 | tr -d "\n")"
+      export LANGFUSE_MCP_AUTH
+    fi
     unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY
     exec "$@"' dotfiles-agent "$executable" "$@"
 else
   set -- "$executable" "$@"
 fi
-exec "$bin_dir/dotfiles-op" run --no-masking --env-file="$refs" -- /usr/bin/env -u OP_SERVICE_ACCOUNT_TOKEN -u SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN "$@"
+set -- /usr/bin/env -u OP_SERVICE_ACCOUNT_TOKEN -u SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN "$@"
+if (( needs_op )); then exec "$bin_dir/dotfiles-op" run --no-masking -- "$@"; fi
+exec "$@"

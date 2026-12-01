@@ -17,9 +17,8 @@ brew "gh"
 # Shell
 brew "zsh"
 brew "starship"
-{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
+brew "tmux"
 brew "sesh"
-{{ end -}}
 brew "fd"
 {{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
 brew "direnv"
@@ -77,7 +76,6 @@ cask "1password-cli"
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 cask "ghostty"
 {{ end -}}
-cask "arc"
 cask "cursor"
 cask "raycast"
 cask "rectangle"

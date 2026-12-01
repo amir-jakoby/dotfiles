@@ -58,15 +58,14 @@
 	default = current
 	followTags = true
 
-[url "ssh://git@github.com/"]
-
 [init]
 	defaultBranch = main
 
 [url "git@github.com:"]
-	insteadOf = https://github.com/
+	pushInsteadOf = https://github.com/
 [url "git@github.com:sawmills/"]
 	insteadOf = https://github.com/sawmills/
+	insteadOf = https://github.com/Sawmills/
 
 [credential "https://github.com"]
 	helper = 
@@ -80,4 +79,7 @@
 	process = git-lfs filter-process
 	required = true
 	clean = git-lfs clean -- %f
+{{ else -}}
+[include]
+	path = ~/.config/git/dotfiles-local.inc
 {{ end -}}
