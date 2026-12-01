@@ -10,15 +10,20 @@
   },
   "plugin": [
     "oh-my-openagent@latest",
-    "opencode-antigravity-auth@{{ if eq (default "macbook" (get . "hostRole")) "mini" }}2.1.0{{ else }}1.6.0{{ end }}",
-    "@franlol/opencode-md-table-formatter@0.0.3",
-{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
-    "file:///Users/amirjakoby/.local/share/opencode/anthropic-multi-auth-plugin.mjs",
-    "file:///Users/amirjakoby/.local/share/opencode/openai-codex-multi-auth-plugin.mjs",
+    "opencode-antigravity-auth@2.1.2",
+    "@franlol/opencode-md-table-formatter@0.0.6"
+{{- $isMini := eq (default "macbook" (get . "hostRole")) "mini" -}}
+{{- $plugins := list "anthropic-multi-auth-plugin.mjs" -}}
+{{- if $isMini }}{{ $plugins = append $plugins "openai-codex-multi-auth-plugin.mjs" }}{{ end -}}
+{{- range $plugins -}}
+{{- $path := joinPath $.chezmoi.homeDir ".local/share/opencode" . -}}
+{{- if stat $path }},
+    {{ urlJoin (dict "scheme" "file" "path" $path) | toJson }}
+{{- end -}}
+{{- end -}}
+{{- if $isMini }},
     "superpowers@git+https://github.com/obra/superpowers.git"
-{{ else -}}
-    "file:///Users/amirjakoby/.local/share/opencode/anthropic-multi-auth-plugin.mjs"
-{{ end -}}
+{{- end }}
   ],
   "provider": {
     "google": {

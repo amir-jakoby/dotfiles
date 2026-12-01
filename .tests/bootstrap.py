@@ -2,6 +2,7 @@
 """Exercise both chezmoi host profiles without a vault, package installs or live targets."""
 import json
 import os
+import pty
 import re
 from pathlib import Path
 import shutil
@@ -118,9 +119,18 @@ def check_profile(root, role):
     helpers = home / "executable_bin"
     expected_helpers = {"ccat", "docker-kill-all", "docker-remove-all-images",
                         "docker-remove-dangling-images", "docker-remove-stopped-images",
-                        "git-checkout-pr", "git-delete-merged", "git-update", "orgid-hash",
-                        "rotate-password"}
+                        "git-checkout-pr", "git-delete-merged", "git-update", "orgid-hash"}
     assert {p.name for p in helpers.iterdir()} == expected_helpers
+    retired = helpers / "rotate-password"
+    retired.touch()
+    cm("apply", "--exclude", "scripts,externals")
+    assert not retired.exists()
+    bat = fake / "bat"
+    bat.write_text('#!/bin/sh\ntest "$1" = --style=plain && test "$2" = --paging=never && test "$3" = -- && cat "$4"\n')
+    bat.chmod(0o755)
+    sample = home / "file with spaces"
+    sample.write_text("fixture")
+    assert subprocess.check_output([helpers / "ccat", sample], env=env) == b"fixture"
     for name in expected_helpers:
         assert (helpers / name).stat().st_mode & 0o777 == 0o755, name
     assert ("zstyle ':completion:*:descriptions' format" in (home / ".zshrc").read_text()) != is_mini
@@ -133,9 +143,10 @@ def check_profile(root, role):
     assert 'brew "tmux"' in bundle and 'brew "sesh"' in bundle
     check_homebrew_installer(cm, root, fake)
     check_credentials(launcher_dir, attached)
+    check_shell_ui(home, env, is_mini)
     check_completion_refresh(home, root, fake, env)
     check_git_transport(home, env, is_mini)
-    check_git_workflow(root, env)
+    check_git_workflow(root, dict(env, PATH=str(helpers) + ":" + env["PATH"]))
     check_tmux_plugins(cm, home, root, env, is_mini)
     script_target = home / "10-brew-bundle.sh"
     first = cm("apply", script_target, check=False)
@@ -145,6 +156,30 @@ def check_profile(root, role):
     cm("apply", script_target)
     assert (root / "calls").read_text() == "call\ncall\n"
     print((role or "default") + ": bootstrap, role ownership, credentials, completions, Git, tmux and Brew retries passed")
+
+
+def check_shell_ui(home, env, is_mini):
+    # fzf-tab supplies the shared styles even on an otherwise empty machine.
+    plugin = home / ".zsh/plugins/fzf-tab/fzf-tab.plugin.zsh"
+    plugin.parent.mkdir(parents=True, exist_ok=True)
+    plugin.touch()
+    shell_env = dict(env, ZDOTDIR=str(home), TERM="xterm-256color", TERM_PROGRAM="ghostty")
+    def shell(command, **kw):
+        return subprocess.run(["/bin/zsh", "-ic", command], cwd=home, env=shell_env,
+                              stderr=subprocess.PIPE, timeout=15, check=True, **kw)
+    piped = shell("print -r -- ready", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    assert piped.stdout == b"ready\n", piped.stdout
+    assert b"can't change option: zle" not in piped.stderr
+    master, slave = pty.openpty()
+    try:
+        result = home / "effective-format"
+        shell('zstyle -s ":completion:*:descriptions" format label && print -rn -- "$label" > effective-format',
+              stdin=slave, stdout=slave)
+        expected = b"-- %d --" if is_mini else b" \x1b[33m-- %d --\x1b[0m"
+        assert result.read_bytes() == expected, result.read_bytes()
+    finally:
+        os.close(master)
+        os.close(slave)
 
 
 def check_research_preferences(cm, home, is_mini):
@@ -313,6 +348,25 @@ def check_git_workflow(root, env):
     clone = root / "clone"
     git("clone", "-q", remote, clone)
     assert (clone / "one.asset").read_text() == "sample asset\n"
+    # These commands are usually invoked with an unrelated feature checked out.
+    git("branch", "integrated")
+    git("switch", "-qc", "feature")
+    git("commit", "-qm", "work in progress", "--allow-empty")
+    git("branch", "pending")
+    git("delete-merged")
+    git("delete-merged")
+    assert set(git("branch", "--format=%(refname:short)").stdout.split()) == {"main", "feature", "pending"}
+    git("push", "origin", "HEAD:refs/pull/42/head")
+    git("checkout-pr", "42")
+    assert git("branch", "--show-current").stdout.strip() == "pr/42"
+    git("switch", "main")
+    git("commit", "-qm", "rewritten review", "--allow-empty")
+    git("push", "--force", "origin", "HEAD:refs/pull/42/head")
+    assert git("checkout-pr", "42", check=False).returncode != 0
+    assert git("branch", "--show-current").stdout.strip() == "main"
+    git("checkout-pr", "42", "fresh-review")
+    assert git("rev-parse", "HEAD").stdout == git("rev-parse", "main").stdout
+    assert git("checkout-pr", "43", check=False).returncode != 0
     git("remote", "set-url", "origin", root / "absent")
     assert git("up", check=False).returncode != 0
 
@@ -323,7 +377,19 @@ def check_mini_ownership(cm, home, names, is_mini, env):
     assert not any(p.startswith(".config/opencode/skills/") for p in names)
     config = home / ".config/opencode/opencode.json"
     settings = json.loads(config.read_text())
-    assert ("opencode-antigravity-auth@2.1.0" in settings["plugin"]) == is_mini
+    assert "opencode-antigravity-auth@2.1.2" in settings["plugin"]
+    assert not any(entry.startswith("file:") for entry in settings["plugin"])
+    plugin_dir = home / ".local/share/opencode"
+    plugin_dir.mkdir(parents=True, exist_ok=True)
+    auth = plugin_dir / "anthropic-multi-auth-plugin.mjs"
+    codex = plugin_dir / "openai-codex-multi-auth-plugin.mjs"
+    auth.touch()
+    codex.touch()
+    config.unlink()  # Exercise a fresh seed after the external installer ran.
+    cm("apply", config)
+    settings = json.loads(config.read_text())
+    assert auth.as_uri() in settings["plugin"]
+    assert (codex.as_uri() in settings["plugin"]) == is_mini
     assert config.stat().st_mode & 0o777 == 0o600
     if is_mini:
         settings["plugin"] = ["locally-installed"]
@@ -358,8 +424,7 @@ def check_mini_ownership(cm, home, names, is_mini, env):
 def check_tmux_plugins(cm, home, root, env, is_mini):
     # Exercise the real clone/retry path against local Git repos, including versioned plugins.
     origin = root / "origin"
-    for tag in ("v2.1", "v2.1.3"):
-        subprocess.run(["git", "-c", "tag.gpgsign=false", "tag", tag], cwd=origin, env=env, check=True)
+    subprocess.run(["git", "-c", "tag.gpgsign=false", "tag", "v2.3.2"], cwd=origin, env=env, check=True)
     config = home / ".tmux.conf"
     plugins = re.findall(r"^set -g @plugin '([^']+)'", config.read_text(), re.M)
     assert "tmux-plugins/tpm" in plugins and ("accessd/tmux-agent-indicator" in plugins) == is_mini

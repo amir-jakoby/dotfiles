@@ -75,25 +75,35 @@ Last30days owns its browser consent, setup choices, and custom settings in `~/.c
 
 The mini reads its private SSH fleet policy from `~/.ssh/config.d/mini-fleet.conf` before the common SSH settings. Restore that file and its fleet scripts when rebuilding the mini. Test the effective route with `ssh -G HOST`.
 
-On the mini, OpenCode owns the installed plugin list in `opencode.json`. Chezmoi seeds it on first install and refreshes the other declared settings on later applies. The mini uses agent-scripts for OpenCode instructions and skills. Its plugin installer owns the optional oh-my-opencode settings file.
+On the mini, OpenCode owns the installed plugin list in `opencode.json`. Chezmoi seeds it on first install and refreshes the other declared settings on later applies. The mini uses agent-scripts for OpenCode instructions and skills. Its plugin installer owns the optional oh-my-opencode settings file. The config includes local auth plugins once their files exist under the current home. Install the Anthropic pool with `opencode-anthropic-pool-install`. On the mini, the Codex pool installer also registers its own module. Both installers can register their plugins after first apply.
 
 ## Grok Build (Cursor) and Prezto
 
 Homebrew installs `grok-build-app`. The editor still provides the `cursor` command and uses the Cursor settings directory. On macOS, apply provisions Cursor’s settings and keybinding links before the editor’s first launch. An existing regular file or custom link in `~/Library/Application Support/Cursor/User` takes precedence. To adopt the managed configuration later, reconcile the contents with `~/.config/cursor`, move the old file to a backup, and apply again.
 
-The MacBook’s completion colors are set in the managed `.zshrc` after Prezto loads. The mini uses Prezto’s own colors. Verify both profiles in fresh interactive terminals when updating the recursive Prezto checkout.
+The MacBook’s completion colors are set in the managed `.zshrc` after Prezto and fzf load. The mini uses the shared fzf format. Verify both profiles in fresh interactive terminals when updating the recursive Prezto checkout.
 
 ## Terminal plugins
 
-Both Brewfiles install tmux and sesh. On first apply and after a tmux profile changes, chezmoi clones missing plugins listed in the host’s tmux config. TPM manages subsequent plugin updates. The mini also provisions its separate Catppuccin theme, pane logger, agent dashboard, and sidebar. Public GitHub repositories fetch over HTTPS and push via SSH. The mini reads optional Git overrides from `~/.config/git/dotfiles-local.inc` after its managed defaults.
+Both Brewfiles install tmux and sesh. On first apply and after a tmux profile changes, chezmoi clones missing plugins listed in the host’s tmux config. Changes to pinned theme tags update clean checkouts. TPM manages the unpinned plugins. The mini also provisions its separate Catppuccin theme, pane logger, agent dashboard, and sidebar. Public GitHub repositories fetch over HTTPS and push via SSH. The mini reads optional Git overrides from `~/.config/git/dotfiles-local.inc` after its managed defaults.
 
 ## Project runtimes
 
 Mise provides the default Node, Python, Go and Rust runtimes. Existing project pins in `.nvmrc`, `.node-version`, `.python-version`, `go.mod`, `rust-toolchain.toml` and mise configs take precedence as supported by the backend. Run `mise install` in a checkout to install its tools and `mise current` to inspect the selection. The Rust backend uses rustup to install the chosen compiler and components. Use `mise exec -- COMMAND` in CI. Keep Terraform and application package ownership in the per-host Brewfile.
 
+## Shared helpers
+
+`git delete-merged [integration-branch]` uses the remote default or the repository’s unambiguous main/master branch. It skips checked-out branches. `git checkout-pr NUMBER [branch]` fast-forwards an existing review branch. Choose a new branch name after a PR rewrite to preserve earlier review work. `ccat` uses the bundled bat executable. Change the macOS login password in System Settings.
+
 ## Verify a change
 
-With tmux and Git LFS installed, run `python3 .tests/bootstrap.py` in the source tree. It clones a fixture repository through `chezmoi init --apply` in temporary homes with synthetic credentials. CI runs it on the version in `.chezmoiversion` and the latest stable release. On each Mac, check the full Brewfile with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"`. A changed Brewfile installs missing packages and propagates failures for retry. Use `brew bundle upgrade` separately for upgrades.
+With tmux and Git LFS installed, run `python3 .tests/bootstrap.py` in the source tree. It clones a fixture repository through `chezmoi init --apply` in temporary homes with synthetic credentials. CI runs it on the version in `.chezmoiversion` and the latest stable release. On each Mac, check the full Brewfile with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"`. A changed Brewfile installs missing packages and propagates failures for retry. To report available updates to the directly managed formulas alongside the presence check, run:
+
+```sh
+brew bundle list --brews --file="$HOME/.Brewfile" | xargs brew outdated --formula --verbose
+```
+
+Use `brew upgrade --formula` for all installed formulas and their dependencies.
 
 ## Prerequisites
 
