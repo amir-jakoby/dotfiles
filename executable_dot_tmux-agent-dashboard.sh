@@ -28,7 +28,7 @@ render() {
     printf '%-10s %-12s %-8s %-18s %-16s %-24s %-20s\n' "pane" "agent" "state" "repo" "cmd" "display" "updated"
     printf '%-10s %-12s %-8s %-18s %-16s %-24s %-20s\n' "----------" "------------" "--------" "------------------" "----------------" "------------------------" "--------------------"
 
-    "$metadata_cmd" list --agents-only | while IFS=$'\t' read -r session win pane pane_id pane_active window_active pane_cmd pane_path pane_title agent state project branch display updated_at updated_epoch resume_cmd; do
+    "$metadata_cmd" list --agents-only | while IFS=$'\t' read -r session win pane _ _ _ pane_cmd _ _ agent state project branch display updated_at _ _; do
         local repo
         repo="$project"
         if [ "$repo" = "-" ]; then

@@ -34,7 +34,7 @@ separator() {
 }
 
 header() {
-  echo "${COLOR_BOLD}${COLOR_UNDERLINE}${@}${COLOR_RESET}"
+  echo "${COLOR_BOLD}${COLOR_UNDERLINE}${*}${COLOR_RESET}"
 }
 
 report() {
@@ -46,11 +46,11 @@ report() {
 
   header "Stats:"
   echo ""
-  git --no-pager diff --color --stat $from..$to | sed 's/^/  /'
+  git --no-pager diff --color --stat "$from..$to" | sed 's/^/  /'
   echo ""
   header "Commits:"
   echo ""
-  git --no-pager log --color --pretty=oneline --abbrev-commit $from..$to | sed 's/^/  /'
+  git --no-pager log --color --pretty=oneline --abbrev-commit "$from..$to" | sed 's/^/  /'
 
   separator
 }

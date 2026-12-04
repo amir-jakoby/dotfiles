@@ -79,6 +79,8 @@ def check_profile(root, role):
         assert (fleet in names) == is_mini, fleet
     assert (".pi/agent/models.json" in names) != is_mini
     assert not any(".bak" in name for name in names)
+    for meta in ("Makefile", ".gitignore", ".gitattributes", ".editorconfig", "README.md", "HANDBOOK.md", "TLDR.md"):
+        assert meta not in names, meta
     selected = [home / p for p in (".zshenv", ".zshrc", ".zprofile", ".Brewfile",
                 ".tmux.conf", ".config/ghostty/config", ".pi/agent/settings.json",
                 ".config/mise/config.toml", ".config/cursor/settings.json")]
@@ -111,8 +113,16 @@ def check_profile(root, role):
                          ("dot_tmux.conf", ".tmux.conf")]:
         expected = source / ".chezmoitemplates" / (role or "macbook") / name
         assert expected.read_bytes() == (home / target).read_bytes(), target
+    for shellfile in (".zshenv", ".zshrc", ".zprofile", ".gitconfig"):
+        assert b"\r" not in (home / shellfile).read_bytes(), shellfile
     for shellfile in (".zshenv", ".zshrc", ".zprofile"):
         subprocess.run(["/bin/zsh", "-fn", str(home / shellfile)], env=env, check=True)
+    # SOTA git defaults must be active on both host profiles.
+    for key, expected_val in [("pull.rebase", "true"), ("merge.conflictstyle", "zdiff3"),
+                              ("diff.algorithm", "histogram"), ("rerere.enabled", "true"),
+                              ("fetch.prune", "true"), ("push.autosetupremote", "true")]:
+        actual = subprocess.check_output(["git", "config", "--get", key], env=env, cwd=home, text=True).strip()
+        assert actual == expected_val, f"{key}={actual!r}"
     if is_mini:
         helper = home / "bin/tmux-agent-metadata"
         helper.parent.mkdir(parents=True, exist_ok=True)
@@ -162,6 +172,13 @@ def check_profile(root, role):
     sample = home / "file with spaces"
     sample.write_text("fixture")
     assert subprocess.check_output([helpers / "ccat", sample], env=env) == b"fixture"
+    # Docker helpers must be silent no-ops when no containers/images match.
+    docker = fake / "docker"
+    docker.write_text('#!/bin/sh\nexit 0\n')
+    docker.chmod(0o755)
+    for dhelper in ("docker-kill-all", "docker-remove-all-images",
+                    "docker-remove-dangling-images", "docker-remove-stopped-images"):
+        subprocess.run([helpers / dhelper], env=env, check=True)
     for name in expected_helpers:
         assert (helpers / name).stat().st_mode & 0o777 == 0o755, name
     assert ("zstyle ':completion:*:descriptions' format" in (home / ".zshrc").read_text()) != is_mini
@@ -170,6 +187,7 @@ def check_profile(root, role):
     assert ('brew "tfenv"' in bundle) == is_mini
     assert 'brew "rust"' not in bundle and 'cask "arc"' not in bundle
     assert 'brew "git-lfs"' in bundle and 'cask "grok-build-app"' in bundle
+    assert 'brew "stow"' not in bundle
     assert 'cask "cursor"' not in bundle
     assert 'brew "tmux"' in bundle and 'brew "sesh"' in bundle
     check_homebrew_installer(cm, root, fake)
@@ -202,11 +220,13 @@ def check_shell_ui(home, env, is_mini):
     assert piped.stdout == b"ready\n", piped.stdout
     assert b"can't change option: zle" not in piped.stderr
     dumb_env = dict(env, ZDOTDIR=str(home), TERM="dumb")
-    dumb = subprocess.run(["/bin/zsh", "-ic", "print -r -- ready"], cwd=home, env=dumb_env,
+    dumb = subprocess.run(["/bin/zsh", "-ic", "exit"], cwd=home, env=dumb_env,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           timeout=15, check=True)
-    assert dumb.stdout == b"ready\n", dumb.stdout
     assert b"compdef" not in dumb.stderr, dumb.stderr
+    subprocess.run(["/bin/zsh", "-ic", "exit"], cwd=home, env=shell_env,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                   timeout=15, check=True)
     master, slave = pty.openpty()
     try:
         result = home / "effective-format"

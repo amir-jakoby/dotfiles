@@ -1,0 +1,6 @@
+.DS_Store
+*.bak-*
+*.bak.*
+__pycache__/
+.pytest_cache/
+*.zwc

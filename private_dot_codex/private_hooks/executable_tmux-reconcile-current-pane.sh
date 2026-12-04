@@ -23,9 +23,9 @@ case "$pane_cmd" in
 esac
 
 pane_text=$(tmux capture-pane -t "$pane_id" -p -S -80 2>/dev/null | tail -n 80 || true)
-printf '%s\n' "$pane_text" | grep -q 'Working (' && exit 0
-printf '%s\n' "$pane_text" | grep -qi 'esc to interrupt' && exit 0
-printf '%s\n' "$pane_text" | grep -q '^› ' || exit 0
+grep -q 'Working (' <<< "$pane_text" && exit 0
+grep -qi 'esc to interrupt' <<< "$pane_text" && exit 0
+grep -q '^› ' <<< "$pane_text" || exit 0
 
 current_name=$(tmux display-message -p -t "$pane_id" '#W' 2>/dev/null || true)
 cleaned_name=$(printf '%s' "$current_name" | sed -E 's/^(◐|◓|◑|◒|✓|✅|⏳|⌛|✔️|⚠️)[[:space:]]+//' | sed -E 's/^(Bash|Edit|Read|Write|Grep|Glob|Agent|WebSearch|WebFetch)[[:space:]]+//')
@@ -38,7 +38,7 @@ tmux rename-window -t "$pane_id" "✔️ $cleaned_name" 2>/dev/null || true
 
 if [ -x "$metadata_script" ]; then
     cwd=$(tmux display-message -p -t "$pane_id" '#{pane_current_path}' 2>/dev/null || true)
-    "$metadata_script" set --pane "$pane_id" --agent codex --state done --cwd "$cwd" --event stale-running >/dev/null 2>&1 || true
+    "$metadata_script" set --pane "$pane_id" --agent codex --state "done" --cwd "$cwd" --event stale-running >/dev/null 2>&1 || true
 fi
 
 if [ -z "${TMUX:-}" ]; then
@@ -49,4 +49,4 @@ fi
 plugin_dir="${TMUX_AGENT_INDICATOR_DIR:-$HOME/.tmux/plugins/tmux-agent-indicator}"
 state_script="$plugin_dir/scripts/agent-state.sh"
 [ -x "$state_script" ] || exit 0
-TMUX_PANE="$pane_id" bash "$state_script" --agent codex --state done >/dev/null 2>&1 || true
+TMUX_PANE="$pane_id" bash "$state_script" --agent codex --state "done" >/dev/null 2>&1 || true

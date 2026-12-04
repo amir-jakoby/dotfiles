@@ -1,4 +1,2 @@
-# Load direnv if it exists
-if [[ -x $(which direnv) ]]; then
-  eval "$(direnv hook $(basename $SHELL))"
-fi
+# Load direnv if installed
+(( $+commands[direnv] )) && eval "$(direnv hook zsh)"

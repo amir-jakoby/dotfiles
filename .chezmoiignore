@@ -1,8 +1,12 @@
-# Don't copy these to home directory
+# Don't copy repository metadata/docs to home directory
 README.md
 HANDBOOK.md
 LICENSE
 TLDR.md
+Makefile
+.gitignore
+.gitattributes
+.editorconfig
 
 # Managed via agent-scripts, not dotfiles
 .claude

@@ -33,27 +33,63 @@
 [color]
 	ui = true
 
+[column]
+	ui = auto
+
+[branch]
+	sort = -committerdate
+
+[tag]
+	sort = version:refname
+	gpgsign = true
+
+[help]
+	autocorrect = prompt
+
 [mergetool]
 	prompt = false
 
+[merge]
+	conflictStyle = zdiff3
+
+[rerere]
+	enabled = true
+	autoupdate = true
+
 [diff]
+	algorithm = histogram
+	colorMoved = default
 	tool = cursor
 [difftool "cursor"]
 	cmd = cursor --wait --diff $LOCAL $REMOTE
 
+[fetch]
+	prune = true
+	pruneTags = true
+	fsckObjects = true
+
 [pull]
 	rebase = true
+
+[rebase]
+	autoSquash = true
+	autoStash = true
+	updateRefs = true
 
 [commit]
 	gpgsign = true
 	verbose = true
 
-[tag]
-	gpgsign = true
-
 [push]
 	default = current
+	autoSetupRemote = true
 	followTags = true
+
+[transfer]
+	fsckObjects = true
+
+[receive]
+	fsckObjects = true
 
 [init]
 	defaultBranch = main
