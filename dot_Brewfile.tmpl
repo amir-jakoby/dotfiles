@@ -1,0 +1,86 @@
+# Homebrew Bundle - managed by chezmoi
+# Run: brew bundle --global
+
+# Taps
+tap "goreleaser/tap"
+{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
+tap "hashicorp/tap"
+{{ end -}}
+tap "robusta-dev/krr"
+
+# Core tools
+brew "chezmoi"
+brew "git"
+brew "git-lfs"
+brew "gh"
+
+# Shell
+brew "zsh"
+brew "starship"
+brew "tmux"
+brew "sesh"
+brew "fd"
+{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
+brew "direnv"
+{{ end -}}
+brew "fzf"
+brew "bat"
+brew "ripgrep"
+brew "tree"
+
+# Dev tools
+brew "uv"
+# Host-wide npm CLIs keep the same prefix when mise switches project Node.
+ENV["npm_config_prefix"] = HOMEBREW_PREFIX.to_s
+npm "@earendil-works/pi-coding-agent"
+
+# Kubernetes
+brew "kubernetes-cli"
+brew "helm"
+brew "k9s"
+brew "kubectx"
+brew "stern"
+
+# AWS
+tap "common-fate/granted"
+brew "awscli"
+brew "granted"
+brew "chamber"
+
+# Infrastructure
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+brew "tfenv"
+{{ else -}}
+brew "hashicorp/tap/terraform"
+{{ end -}}
+brew "atmos"
+
+# Utilities
+brew "jq"
+brew "yq"
+brew "wget"
+brew "htop"
+
+# Modern CLI tools (2025)
+brew "zoxide"      # Smart cd
+brew "atuin"       # Shell history sync
+brew "eza"         # Modern ls
+brew "git-delta"   # Better git diffs
+brew "mise"        # Universal version manager
+brew "lazygit"     # Terminal git UI
+brew "yazi"        # Terminal file manager
+
+# Casks
+cask "1password"
+cask "1password-cli"
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+cask "ghostty"
+{{ end -}}
+cask "grok-build-app"
+cask "raycast"
+cask "rectangle"
+cask "slack"
+cask "discord"
+cask "notion"
+cask "spotify"
+cask "orbstack"

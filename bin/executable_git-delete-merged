@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Use an explicit integration branch, the remote default, or an unambiguous
+# main/master in repositories without a remote default.
+if (( $# > 1 )); then
+  echo 'usage: git delete-merged [integration-branch]' >&2
+  exit 2
+fi
+remote_default=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || :)
+base=${1:-$remote_default}
+if [[ -z $base ]]; then
+  for name in main master; do
+    candidate=$name
+    if git show-ref --verify --quiet "refs/remotes/origin/$name"; then
+      candidate=origin/$name
+    elif ! git show-ref --verify --quiet "refs/heads/$name"; then
+      continue
+    fi
+    if [[ -n $base ]]; then
+      echo 'Both main and master exist. Specify the integration branch.' >&2
+      exit 2
+    fi
+    base=$candidate
+  done
+fi
+if [[ -z $base ]]; then
+  echo 'Specify the integration branch.' >&2
+  exit 2
+fi
+base_ref=$(git rev-parse --symbolic-full-name --verify --end-of-options "$base")
+case "$base_ref" in
+  refs/heads/*) local_base=${base_ref#refs/heads/} ;;
+  refs/remotes/*/*) remote_branch=${base_ref#refs/remotes/}; local_base=${remote_branch#*/} ;;
+  *) echo 'The integration base must be a branch.' >&2; exit 2 ;;
+esac
+branches=$(git for-each-ref --merged="$base_ref" --format='%(refname:lstrip=2)%09%(worktreepath)' refs/heads)
+while IFS=$'\t' read -r branch worktree; do
+  case "$branch" in
+    ''|main|master|"$local_base"|"${remote_default#origin/}") continue ;;
+  esac
+  [[ -z $worktree ]] || continue
+  git branch -d -- "$branch"
+done <<< "$branches"

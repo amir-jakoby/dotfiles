@@ -1,0 +1,102 @@
+#!/bin/bash
+# Invoke one program with its own 1Password references. Preserve its terminal.
+set -eu
+bin_dir="${BASH_SOURCE[0]%/*}"
+name="${0##*/}"
+
+if [[ $name == dotfiles-with ]]; then
+  if (( $# < 2 )); then
+    echo 'Usage: dotfiles-with PROFILE COMMAND [ARG ...]' >&2
+    exit 2
+  fi
+  profile=$1
+  name=$2
+  shift 2
+else
+  case "$name" in
+    codex|claude) profile=agents ;;
+    pi) profile=pearl ;;
+    brew) profile=brew ;;
+    clerk) profile=clerk ;;
+    goreleaser) profile=release ;;
+    dd-pup|pup|datadog-ci) profile=datadog ;;
+    ldcli) profile=launchdarkly ;;
+    pd|pagerduty) profile=pagerduty ;;
+    linear|linear-cli) profile=linear ;;
+    drata) profile=drata ;;
+    goplaces) profile=places ;;
+    *) echo "Unknown command $name" >&2; exit 2 ;;
+  esac
+fi
+
+if [[ $name == */* ]]; then
+  executable=$name
+else
+  executable=
+  IFS=: read -ra dirs <<< "$PATH"
+  for dir in "${dirs[@]}"; do
+    [[ -n $dir && ! $dir -ef $bin_dir ]] || continue
+    if [[ -f $dir/$name && -x $dir/$name ]]; then executable=$dir/$name; break; fi
+  done
+  if [[ -z $executable ]]; then echo "Missing executable: $name" >&2; exit 127; fi
+fi
+run_application() {
+  unset OP_SERVICE_ACCOUNT_TOKEN SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN
+  exec "$executable" "$@"
+}
+
+# Help, completion and version probes run during shell startup.
+case ${1:-} in
+  --help|-h|--version|-V|version|completions|completion) run_application "$@" ;;
+esac
+if [[ $name == brew ]]; then
+  if [[ ${1:-} == bundle && ${2:-} =~ ^(check|list|dump)$ ]]; then run_application "$@"; fi
+  case ${1:-} in
+    install|upgrade|fetch|pull|tap|bundle|update|reinstall) ;;
+    *) run_application "$@" ;;
+  esac
+fi
+[[ $profile =~ ^[a-z0-9-]+$ ]] || exit 2
+refs="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/secrets/$profile.env"
+if [[ ! -f $refs ]]; then echo "Unknown credential profile: $profile" >&2; exit 2; fi
+
+# Account-bound credentials must come from a single source.
+require_pair() {
+  local first=$1 second=$2
+  if [[ -n ${!first:-} && -z ${!second:-} || -z ${!first:-} && -n ${!second:-} ]]; then
+    echo "Supply both $first and $second, or unset both to use the $profile profile." >&2
+    exit 2
+  fi
+}
+case $profile in
+  datadog) require_pair DD_API_KEY DD_APP_KEY ;;
+  agents) [[ -n ${LANGFUSE_MCP_AUTH:-} ]] || require_pair LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY ;;
+  github-amir) require_pair GH_TOKEN AMIR_GITHUB_TOKEN ;;
+esac
+
+# op run resolves exported references. Fill only missing variables so the
+# profile cannot override an explicit credential for an independent service.
+needs_op=0
+while IFS='=' read -r key ref || [[ -n $key ]]; do
+  [[ -n $key && $key != \#* ]] || continue
+  if [[ $profile == agents && -n ${LANGFUSE_MCP_AUTH:-} && $key == LANGFUSE_* ]]; then continue; fi
+  if [[ -z ${!key:-} ]]; then
+    export "$key=$ref"
+    needs_op=1
+  fi
+done < "$refs"
+
+if [[ $profile == agents ]]; then
+  set -- /bin/sh -c 'set -eu
+    if [ -z "${LANGFUSE_MCP_AUTH:-}" ]; then
+      LANGFUSE_MCP_AUTH="Basic $(printf %s "$LANGFUSE_PUBLIC_KEY:$LANGFUSE_SECRET_KEY" | /usr/bin/base64 | tr -d "\n")"
+      export LANGFUSE_MCP_AUTH
+    fi
+    unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY
+    exec "$@"' dotfiles-agent "$executable" "$@"
+else
+  set -- "$executable" "$@"
+fi
+set -- /usr/bin/env -u OP_SERVICE_ACCOUNT_TOKEN -u SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN "$@"
+if (( needs_op )); then exec "$bin_dir/dotfiles-op" run --no-masking -- "$@"; fi
+exec "$@"

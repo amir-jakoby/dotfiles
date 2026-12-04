@@ -1,0 +1,11 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $original := .chezmoi.stdin -}}
+{{- $current := mustFromJson (default "{}" (trim $original)) -}}
+{{- $result := deepCopy $current -}}
+{{- $defaults := dict "agentMode" "accept-edits" "toolPermission" "always-proceed" "enableTerminalSandbox" false -}}
+{{- $_ := mustMergeOverwrite $result $defaults -}}
+{{- if and (ne (trim $original) "") (deepEqual $current $result) -}}
+{{ $original }}
+{{- else -}}
+{{ $result | mustToPrettyJson }}{{ "\n" }}
+{{- end -}}

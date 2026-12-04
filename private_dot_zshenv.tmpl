@@ -1,0 +1,54 @@
+# -*- mode: sh -*-
+
+#
+# Defines environment variables.
+#
+# Authors:
+#   Sorin Ionescu <sorin.ionescu@gmail.com>
+#   Amir Jakoby
+#
+
+# Ensure that a non-login, non-interactive shell has a defined environment.
+if [[ "$SHLVL" -eq 1 && ! -o LOGIN && -s "${ZDOTDIR:-$HOME}/.zprofile" ]]; then
+  source "${ZDOTDIR:-$HOME}/.zprofile"
+fi
+
+# Application credentials are resolved by dotfiles-with when a tool starts.
+# Private environment variables (from 1Password via chezmoi)
+# ============================================================================
+
+[[ -s "$HOME/.env.private" ]] && source "$HOME/.env.private"
+
+# ============================================================================
+# Clerk org IDs (cached — run `clerk-refresh-orgs` to update)
+# ============================================================================
+
+[[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/clerk-orgs.zsh" ]] && \
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/clerk-orgs.zsh"
+
+# ============================================================================
+# Environment variables
+# ============================================================================
+
+export PATH="/opt/homebrew/bin:$PATH"
+
+# Add homebrew and granted completions to fpath BEFORE compinit runs
+fpath=(
+  /opt/homebrew/share/zsh/site-functions
+  ~/.granted/zsh_autocomplete/assume
+  ~/.granted/zsh_autocomplete/granted
+  $fpath
+)
+
+# Keep Cargo-installed utilities available behind mise runtimes.
+path+=("$HOME/.cargo/bin")
+
+# Bun global binaries (for Bun-installed CLIs like opencode, ast-grep, comment-checker)
+export PATH="$HOME/.bun/bin:$PATH"
+
+typeset -U path
+path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" "$HOME/bin" $path)
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+[[ ( ${HERDR_ENV:-} == 1 || -n ${HC_TERMINAL_ID:-} ) && -d "$HOME/.local/lib/lane-bin" ]] && path=("$HOME/.local/lib/lane-bin" $path)
+{{ end -}}
+true

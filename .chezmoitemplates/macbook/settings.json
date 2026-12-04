@@ -1,0 +1,6 @@
+{
+  "defaultProvider": "pearl",
+  "defaultModel": "deepseek-ai/DeepSeek-V4-Pro-0813",
+  "defaultThinkingLevel": "high",
+  "lastChangelogVersion": "1.5.2"
+}

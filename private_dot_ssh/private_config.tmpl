@@ -1,0 +1,18 @@
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+Include ~/.ssh/config.d/mini-fleet.conf
+{{ end -}}
+Include ~/.ssh/config.d/local.conf
+Include ~/.orbstack/ssh/config
+
+Host *
+  IgnoreUnknown UseKeychain
+  ServerAliveInterval 15
+  AddKeysToAgent yes
+  UseKeychain yes
+  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile ~/.ssh/id_rsa
+
+Host github.com
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Kill all running Docker containers.
+set -euo pipefail
+
+ids=()
+while IFS= read -r id; do
+  [[ -n $id ]] && ids+=("$id")
+done < <(docker ps -q)
+
+(( ${#ids[@]} > 0 )) || exit 0
+docker kill "${ids[@]}"

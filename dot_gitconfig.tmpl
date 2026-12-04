@@ -1,0 +1,116 @@
+{{- $vault := default "Dotfiles" (get . "opVault") -}}
+[user]
+	name = {{ .name }}
+	email = {{ secret (printf "op://%s/GitHub/email" $vault) }}
+	signingkey = {{ secret (printf "op://%s/GPG/key-id" $vault) }}
+[credential]
+	helper = osxkeychain
+[alias]
+	co = checkout
+	br = branch
+	ci = commit
+	st = status
+	amend = commit --amend
+	checkout-pr = "!git-checkout-pr"
+	get-commit-message = "!git log --format=%B -n 1"
+	up = "!\"$HOME/bin/git-update\""
+[submodule]
+	recurse = true
+[github]
+	user = amir-jakoby
+[core]
+	excludesfile = ~/.gitignore.global
+	pager = delta
+
+[interactive]
+	diffFilter = delta --color-only
+
+[delta]
+	navigate = true
+	line-numbers = true
+	side-by-side = false
+	syntax-theme = Dracula
+
+[color]
+	ui = true
+
+[column]
+	ui = auto
+
+[branch]
+	sort = -committerdate
+
+[tag]
+	sort = version:refname
+	gpgsign = true
+
+[help]
+	autocorrect = prompt
+
+[mergetool]
+	prompt = false
+
+[merge]
+	conflictStyle = zdiff3
+
+[rerere]
+	enabled = true
+	autoupdate = true
+
+[diff]
+	algorithm = histogram
+	colorMoved = default
+	tool = cursor
+[difftool "cursor"]
+	cmd = cursor --wait --diff $LOCAL $REMOTE
+
+[fetch]
+	prune = true
+	pruneTags = true
+	fsckObjects = true
+
+[pull]
+	rebase = true
+
+[rebase]
+	autoSquash = true
+	autoStash = true
+	updateRefs = true
+
+[commit]
+	gpgsign = true
+	verbose = true
+
+[push]
+	default = current
+	autoSetupRemote = true
+	followTags = true
+
+[transfer]
+	fsckObjects = true
+
+[receive]
+	fsckObjects = true
+
+[init]
+	defaultBranch = main
+
+[url "git@github.com:"]
+	pushInsteadOf = https://github.com/
+[url "git@github.com:sawmills/"]
+	insteadOf = https://github.com/sawmills/
+	insteadOf = https://github.com/Sawmills/
+
+[credential "https://github.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[filter "lfs"]
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+[include]
+	path = ~/.config/git/dotfiles-local.inc

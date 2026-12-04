@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() { echo 'usage: git checkout-pr <pull-request-id> [branch]'; }
+case ${1:-} in ''|-h|--help|help|'?') usage; exit 0 ;; esac
+if (( $# > 2 )) || ! [[ $1 =~ ^[0-9]+$ ]]; then
+  usage >&2
+  exit 2
+fi
+branch=${2:-pr/$1}
+git check-ref-format "refs/heads/$branch" && [[ $branch != -* ]] || exit 2
+git fetch --no-tags origin "refs/pull/$1/head"
+tip=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  if ! git merge-base --is-ancestor "refs/heads/$branch" "$tip"; then
+    echo "Branch $branch diverged from PR $1. Choose a new local branch to review it." >&2
+    exit 1
+  fi
+  git switch --no-guess "$branch"
+  git merge --ff-only "$tip"
+else
+  git switch -c "$branch" "$tip"
+fi

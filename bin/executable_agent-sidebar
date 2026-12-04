@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Persistent agent status sidebar for tmux
+# Runs in a loop — select a window → jump → re-render
+set -uo pipefail
+
+SESSION="${1:-Code}"
+export TERM="${TERM:-xterm-256color}"
+
+while true; do
+  selected=$(AGENT_STATUS_WAIT=0 "$HOME/bin/agent-status" "$SESSION" 2>/dev/null | fzf \
+    --ansi \
+    --no-sort \
+    --reverse \
+    --cycle \
+    --header="$(date '+%H:%M') │ ↑↓ nav · Enter jump · Ctrl-R refresh · Ctrl-C close" \
+    --header-first \
+    --pointer="▶" \
+    --prompt="" \
+    --margin=0,1 \
+    --no-info \
+    --bind='ctrl-r:reload('"$HOME/bin/agent-status"' '"$SESSION"' 2>/dev/null)' \
+  ) || break  # Esc/Ctrl-C exits the loop and closes sidebar
+
+  # Extract window index
+  win_idx=$(echo "$selected" | sed 's/\x1b\[[0-9;]*m//g' | awk '{print $1}')
+  if [[ -n "$win_idx" && "$win_idx" =~ ^[0-9]+$ ]]; then
+    tmux select-window -t "$SESSION:$win_idx"
+  fi
+
+  sleep 0.3  # Brief pause before re-rendering
+done

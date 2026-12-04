@@ -1,0 +1,26 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Preserve every app-owned line, including consent, comments and unknown settings. */ -}}
+{{- $original := .chezmoi.stdin -}}
+{{- $vault := default "Dotfiles" (get . "opVault") -}}
+{{- $credentials := dict
+    "AUTH_TOKEN" (printf "op://%s/X Twitter Auth/AUTH_TOKEN" $vault)
+    "BRAVE_API_KEY" (printf "op://%s/Brave Search API Key/credential" $vault)
+    "CT0" (printf "op://%s/X Twitter Auth/CT0" $vault)
+    "OPENAI_API_KEY" (printf "op://%s/OpenAI/credential" $vault)
+    "SCRAPECREATORS_API_KEY" (printf "op://%s/ScrapeCreators API Key/credential" $vault)
+-}}
+{{- $pattern := printf "(?m)^[ \t]*(?:export[ \t]+)?(?:%s)[ \t]*=[^\n]*(?:\n|$)" (keys $credentials | join "|") -}}
+{{- $preferences := regexReplaceAll $pattern $original "" -}}
+{{- if $original -}}
+{{- $preferences }}{{ if and $preferences (not (hasSuffix "\n" $preferences)) }}{{ "\n" }}{{ end -}}
+{{- else -}}
+# last30days preferences can be changed by its setup wizard.
+INCLUDE_SOURCES=tiktok,instagram,youtube_comments,tiktok_comments,instagram_comments,threads,pinterest
+LAST30DAYS_REDDIT_BACKEND=scrapecreators
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+LAST30DAYS_MEMORY_DIR={{ joinPath .chezmoi.homeDir "Code/agent-scripts/research" }}
+{{ end -}}
+{{- end -}}
+{{- range $key, $reference := $credentials -}}
+{{ printf "%s=%s\n" $key (secret $reference | quote) -}}
+{{ end -}}

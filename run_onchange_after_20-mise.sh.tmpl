@@ -1,0 +1,8 @@
+#!/bin/sh
+{{ if eq .chezmoi.os "darwin" -}}
+# Runtime versions: {{ include "private_dot_config/private_mise/config.toml" | sha256sum }}
+set -eu
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+cd "$HOME"
+mise install --yes
+{{ end -}}

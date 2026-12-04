@@ -1,0 +1,27 @@
+{
+  "providers": {
+    "pearl": {
+      "baseUrl": "https://inference.pearlresearch.ai/v1",
+      "api": "openai-responses",
+      "apiKey": "${PEARL_API_KEY}",
+      "authHeader": true,
+      "models": [
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "name": "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "xhigh": "xhigh",
+            "max": "max"
+          },
+          "input": ["text"],
+          "contextWindow": 1048576,
+          "maxTokens": 8192,
+          "compat": {
+            "supportsStrictMode": false
+          }
+        }
+      ]
+    }
+  }
+}

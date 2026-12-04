@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Remove all untagged and dangling Docker images.
+set -euo pipefail
+
+ids=()
+while IFS= read -r id; do
+  [[ -n $id ]] && ids+=("$id")
+done < <(docker images -q -f dangling=true)
+
+(( ${#ids[@]} > 0 )) || exit 0
+docker rmi "${ids[@]}"

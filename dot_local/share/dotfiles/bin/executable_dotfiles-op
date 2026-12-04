@@ -1,0 +1,15 @@
+#!/bin/sh
+# Supply the bootstrap credential only to the 1Password CLI.
+set -eu
+if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
+  token_file="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/op-service-token"
+  if [ -r "$token_file" ]; then
+    OP_SERVICE_ACCOUNT_TOKEN=$(cat "$token_file")
+    export OP_SERVICE_ACCOUNT_TOKEN
+  fi
+fi
+for op_cli in /opt/homebrew/bin/op /usr/local/bin/op; do
+  if [ -x "$op_cli" ]; then exec "$op_cli" "$@"; fi
+done
+echo "Install the 1Password CLI before bootstrapping chezmoi." >&2
+exit 127

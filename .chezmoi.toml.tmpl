@@ -1,0 +1,18 @@
+{{- $machine := promptStringOnce . "machine" "Machine type (personal/work)" "personal" -}}
+{{- $email := promptStringOnce . "email" "Email address" "you@example.com" -}}
+{{- $name := promptStringOnce . "name" "Full name" "Your Name" -}}
+{{- $opVault := promptStringOnce . "opVault" "1Password vault ID or name" "Dotfiles" -}}
+
+{{- $role := promptChoiceOnce . "hostRole" "Dotfiles host role" (list "macbook" "mini") "macbook" -}}
+sourceDir = {{ .chezmoi.sourceDir | quote }}
+
+[secret]
+  command = {{ joinPath .chezmoi.sourceDir "dot_local/share/dotfiles/bin/executable_dotfiles-op" | quote }}
+  args = ["read", "--no-newline"]
+
+[data]
+  hostRole = {{ $role | quote }}
+  machine = {{ $machine | quote }}
+  email = {{ $email | quote }}
+  name = {{ $name | quote }}
+  opVault = {{ $opVault | quote }}

@@ -1,0 +1,51 @@
+# Don't copy repository metadata/docs to home directory
+README.md
+HANDBOOK.md
+LICENSE
+TLDR.md
+Makefile
+.gitignore
+.gitattributes
+.editorconfig
+
+# Managed via agent-scripts, not dotfiles
+.claude
+
+# OS-specific ignores
+{{ if ne .chezmoi.os "darwin" }}
+.config/ghostty
+{{ end }}
+
+{{ if ne (default "macbook" (get . "hostRole")) "mini" }}
+.local/share/dotfiles/bin/goplaces
+# These hooks and pane-control scripts belong to the mini.
+.codex
+.tmux-agent-*
+.tmux-pane-log.sh
+bin/tmux-agent-*
+bin/agent-status
+bin/agent-sidebar
+.config/tmux
+
+{{ else }}
+# The mini uses the agent-scripts instructions and the active plugin defaults.
+.config/opencode/AGENTS.md
+.config/opencode/oh-my-opencode.json
+.config/ghostty/themes
+.config/ghostty/themes/herdr-ghostty
+.pi/agent/models.json
+.local/share/dotfiles/bin/pi
+.local/share/dotfiles/bin/brew
+.config/dotfiles/secrets/brew.env
+.config/dotfiles/secrets/pearl.env
+.zsh/aws-sso.zsh
+{{ end }}
+
+# Local source backups are never deployment targets.
+**/*.bak-*
+**/*.bak.*
+*.bak-*
+*.bak.*
+
+# Installed with the other skills from agent-scripts.
+.config/opencode/skills

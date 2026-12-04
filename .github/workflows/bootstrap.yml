@@ -1,0 +1,55 @@
+name: Dotfiles bootstrap
+on: [push, pull_request]
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ensure shellcheck
+        run: command -v shellcheck >/dev/null || brew install shellcheck
+      - name: Lint scripts, syntax, line endings, and secret patterns
+        run: make lint
+
+  profiles:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chezmoi: [minimum, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install chezmoi
+        env:
+          RELEASE: ${{ matrix.chezmoi }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$(cat .chezmoiversion)"
+          if [[ "$RELEASE" == stable ]]; then
+            tag=$(gh api repos/twpayne/chezmoi/releases/latest --jq .tag_name)
+          fi
+          case "$(uname -m)" in
+            arm64) arch=arm64 ;;
+            x86_64) arch=amd64 ;;
+            *) exit 1 ;;
+          esac
+          archive="chezmoi_${tag#v}_darwin_${arch}.tar.gz"
+          checksums="chezmoi_${tag#v}_checksums.txt"
+          mkdir "$RUNNER_TEMP/chezmoi-bin"
+          cd "$RUNNER_TEMP/chezmoi-bin"
+          gh release download "$tag" -R twpayne/chezmoi -p "$archive" -p "$checksums"
+          awk -v name="$archive" '$2 == name {print; found=1} END {if (!found) exit 1}' "$checksums" | shasum -a 256 -c -
+          tar -xzf "$archive" chezmoi
+          ./chezmoi --version
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: command -v tmux >/dev/null || brew install tmux
+      - run: command -v git-lfs >/dev/null || brew install git-lfs
+      - run: make test

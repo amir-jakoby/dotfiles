@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Remove all stopped Docker containers.
+set -euo pipefail
+
+ids=()
+while IFS= read -r id; do
+  [[ -n $id ]] && ids+=("$id")
+done < <(docker ps -a -q)
+
+(( ${#ids[@]} > 0 )) || exit 0
+docker rm "${ids[@]}"

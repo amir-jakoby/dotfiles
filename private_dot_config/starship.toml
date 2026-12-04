@@ -1,0 +1,314 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+format = """
+$directory\
+$git_branch\
+$git_state\
+$git_status\
+$kubernetes\
+${env_var.STARSHIP_TMUX_SESSION}\
+$aws\
+$gcloud\
+$nodejs\
+$buf\
+$status\
+$cmd_duration\
+$line_break\
+$character"""
+add_newline = false
+scan_timeout = 15
+command_timeout = 300
+
+[aws]
+symbol = " "
+style = "bold blue"
+format = 'on [$symbol($profile )(\($region\) )]($style) '
+
+[aws.region_aliases]
+us-east-1 = "ue1"
+
+[buf]
+symbol = " "
+
+[cmd_duration]
+min_time = 500
+show_milliseconds = true
+format = 'took [$duration]($style) '
+style = 'bold yellow'
+
+[bun]
+symbol = " "
+
+[c]
+symbol = " "
+
+[cpp]
+symbol = " "
+
+[cmake]
+symbol = " "
+
+[conda]
+symbol = " "
+
+[crystal]
+symbol = " "
+
+[dart]
+symbol = " "
+
+[deno]
+symbol = " "
+
+[directory]
+read_only = " 󰌾"
+
+[docker_context]
+symbol = " "
+
+[elixir]
+symbol = " "
+
+[elm]
+symbol = " "
+
+[env_var.STARSHIP_TMUX_SESSION]
+variable = "STARSHIP_TMUX_SESSION"
+default = ""
+symbol = "tmux "
+format = 'in [$symbol$env_value]($style) '
+style = 'bold cyan'
+
+[fennel]
+symbol = " "
+
+[fortran]
+symbol = " "
+
+[fossil_branch]
+symbol = " "
+
+[gcloud]
+symbol = " "
+
+[git_branch]
+symbol = " "
+
+[git_commit]
+tag_symbol = '  '
+
+[git_state]
+style = 'bold red'
+format = '\([$state( $progress_current/$progress_total)]($style)\) '
+
+[kubernetes]
+disabled = false
+symbol = "☸ "
+format = 'on [$symbol$context(::$namespace)]($style) '
+
+[[kubernetes.contexts]]
+context_pattern = '^arn:aws:eks:.*:cluster/.*-prod-eks-cluster$'
+context_alias = 'prod'
+style = 'bold red'
+
+[[kubernetes.contexts]]
+context_pattern = '^.*-prod-eks-cluster$'
+context_alias = 'prod'
+style = 'bold red'
+
+[[kubernetes.contexts]]
+context_pattern = '^plat-prod$'
+context_alias = 'plat-prod'
+style = 'bold red'
+
+[[kubernetes.contexts]]
+context_pattern = '^prod$'
+context_alias = 'prod'
+style = 'bold red'
+
+[[kubernetes.contexts]]
+context_pattern = '^prod-eks$'
+context_alias = 'prod-eks'
+style = 'bold red'
+
+[[kubernetes.contexts]]
+context_pattern = '^arn:aws:eks:.*:cluster/.*-staging-eks-cluster$'
+context_alias = 'staging'
+style = 'bold yellow'
+
+[[kubernetes.contexts]]
+context_pattern = '^.*-staging-eks-cluster$'
+context_alias = 'staging'
+style = 'bold yellow'
+
+[[kubernetes.contexts]]
+context_pattern = '^plat-staging$'
+context_alias = 'plat-staging'
+style = 'bold yellow'
+
+[[kubernetes.contexts]]
+context_pattern = '^staging$'
+context_alias = 'staging'
+style = 'bold yellow'
+
+[[kubernetes.contexts]]
+context_pattern = '^.*-sandbox-eks-cluster$'
+context_alias = 'sandbox'
+style = 'bold cyan'
+
+[[kubernetes.contexts]]
+context_pattern = '^kind-lbtest$'
+context_alias = 'kind-lbtest'
+style = 'green'
+
+[[kubernetes.contexts]]
+context_pattern = '^orbstack$'
+context_alias = 'orbstack'
+style = 'green'
+
+[golang]
+symbol = " "
+
+[gradle]
+symbol = " "
+
+[guix_shell]
+symbol = " "
+
+[haskell]
+symbol = " "
+
+[haxe]
+symbol = " "
+
+[hg_branch]
+symbol = " "
+
+[hostname]
+ssh_symbol = " "
+
+[java]
+symbol = " "
+
+[julia]
+symbol = " "
+
+[kotlin]
+symbol = " "
+
+[lua]
+symbol = " "
+
+[memory_usage]
+symbol = "󰍛 "
+
+[meson]
+symbol = "󰔷 "
+
+[nim]
+symbol = "󰆥 "
+
+[nix_shell]
+symbol = " "
+
+[nodejs]
+symbol = " "
+
+[ocaml]
+symbol = " "
+
+[os.symbols]
+Alpaquita = " "
+Alpine = " "
+AlmaLinux = " "
+Amazon = " "
+Android = " "
+AOSC = " "
+Arch = " "
+Artix = " "
+CachyOS = " "
+CentOS = " "
+Debian = " "
+DragonFly = " "
+Emscripten = " "
+EndeavourOS = " "
+Fedora = " "
+FreeBSD = " "
+Garuda = "󰛓 "
+Gentoo = " "
+HardenedBSD = "󰞌 "
+Illumos = "󰈸 "
+Kali = " "
+Linux = " "
+Mabox = " "
+Macos = " "
+Manjaro = " "
+Mariner = " "
+MidnightBSD = " "
+Mint = " "
+NetBSD = " "
+NixOS = " "
+Nobara = " "
+OpenBSD = "󰈺 "
+openSUSE = " "
+OracleLinux = "󰌷 "
+Pop = " "
+Raspbian = " "
+Redhat = " "
+RedHatEnterprise = " "
+RockyLinux = " "
+Redox = "󰀘 "
+Solus = "󰠳 "
+SUSE = " "
+Ubuntu = " "
+Unknown = " "
+Void = " "
+Windows = "󰍲 "
+
+[package]
+symbol = "󰏗 "
+
+[perl]
+symbol = " "
+
+[php]
+symbol = " "
+
+[pijul_channel]
+symbol = " "
+
+[pixi]
+symbol = "󰏗 "
+
+[python]
+symbol = " "
+detect_extensions = ["py"]
+detect_files = [".python-version", "Pipfile", "pyproject.toml", "requirements.txt", "setup.py", "tox.ini"]
+python_binary = []  # Don't execute Python to detect version (pyenv shims are slow)
+
+[rlang]
+symbol = "󰟔 "
+
+[ruby]
+symbol = " "
+
+[rust]
+symbol = "󱘗 "
+
+[scala]
+symbol = " "
+
+[status]
+symbol = " "
+disabled = false
+format = '[$symbol$status]($style) '
+style = 'bold red'
+
+[swift]
+symbol = " "
+
+[xmake]
+symbol = " "
+
+[zig]
+symbol = " "
