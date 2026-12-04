@@ -44,7 +44,7 @@ Both Macs share the same repository and `machine = "personal"` config while bran
 | **Tmux & Agents** | Clean tmux + sesh + Catppuccin Mocha + Floax + Thumbs | Fleet tmux + `tmux-agent-indicator`, dashboard, sidebar, picker, pane logger, Codex hooks seed |
 | **Ghostty** | FiraCode Nerd Font Mono 15, custom dark palette, `alt+arrow` bindings | Hack Nerd Font 14, adaptive Catppuccin Mocha/Latte |
 | **Pi / OpenCode** | Pearl (`DeepSeek-V4-Pro`), managed `AGENTS.md` + `oh-my-opencode.json` | OpenAI Codex (`gpt-5.5`), app-owned OpenCode plugin list + `agent-scripts` instructions |
-| **Host secrets (`~/.env.private`)** | `GOPRIVATE`, `CHAMBER_KMS_KEY_ALIAS` | Also exports `LINEAR_API_KEY` and `PAGERDUTY_TOKEN` for launchd watchers |
+| **Host secrets (`~/.env.private`)** | `GOPRIVATE`, `CHAMBER_KMS_KEY_ALIAS` (zero global API tokens) | `GOPRIVATE`, `CHAMBER_KMS_KEY_ALIAS` (zero global API tokens; LaunchAgents use `dotfiles-with`) |
 
 ---
 
@@ -95,6 +95,7 @@ Instead of exporting API keys globally into every shell environment:
    - Respects caller-provided env overrides and enforces paired-key invariants (`DD_API_KEY`+`DD_APP_KEY`, `LANGFUSE_PUBLIC_KEY`+`LANGFUSE_SECRET_KEY`, named GitHub token pairs).
    - Derives `LANGFUSE_MCP_AUTH` for agents and unsets the raw Langfuse keys.
    - Strips `OP_SERVICE_ACCOUNT_TOKEN` and `SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN` before `exec`.
+   - Supports opt-in `DOTFILES_WITH_CACHE_TTL=<seconds>` (e.g., `3600` in high-frequency LaunchAgents) to cache resolved values in `0600` mode under `~/.cache/dotfiles-with/` with stale-cache fallback during transient 1Password outages.
 
 Invoke alternate accounts or ad-hoc profiles explicitly:
 

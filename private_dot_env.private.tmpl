@@ -5,9 +5,3 @@
 
 export GOPRIVATE={{ secret (printf "op://%s/Env Private/Go/goprivate" $vault) | quote }}
 export CHAMBER_KMS_KEY_ALIAS={{ secret (printf "op://%s/Env Private/Go/chamber_kms_key_alias" $vault) | quote }}
-{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
-
-# The Mac mini fleet tools and launchd watchers read these from every shell.
-export LINEAR_API_KEY={{ secret (printf "op://%s/Linear API Key - OpenClaw Architect/credential" $vault) | quote }}
-export PAGERDUTY_TOKEN={{ secret (printf "op://%s/PagerDuty/token" $vault) | quote }}
-{{ end -}}
