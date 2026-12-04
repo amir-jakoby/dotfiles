@@ -448,6 +448,12 @@ def check_mini_ownership(cm, home, names, is_mini, env):
     include = "~/.ssh/config.d/mini-fleet.conf"
     assert (include in config.read_text()) == is_mini
     assert ("Host macmini amirs-mac-mini" in config.read_text()) != is_mini
+    # Verify both Apple SSH and any Homebrew/OpenSSH binary accept the rendered config.
+    ssh_probe = home / ".ssh/test-probe-config"
+    ssh_probe.write_text(config.read_text().replace("~/", str(home) + "/"))
+    for ssh_bin in {p for p in ("/usr/bin/ssh", shutil.which("ssh")) if p and Path(p).is_file()}:
+        subprocess.run([ssh_bin, "-G", "-F", ssh_probe, "github.com"],
+                       env=env, check=True, stdout=subprocess.DEVNULL)
     if is_mini:
         snippet = home / ".ssh/config.d/mini-fleet.conf"
         snippet.parent.mkdir(parents=True, exist_ok=True)
