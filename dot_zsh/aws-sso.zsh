@@ -1,5 +1,4 @@
 # AWS SSO CLI shell integration
-autoload -Uz +X bashcompinit && bashcompinit
 
 __aws_sso_profile_complete() {
      local _args=${AWS_SSO_HELPER_ARGS:- -L error}
@@ -71,5 +70,8 @@ aws-sso-clear() {
     eval $(/opt/homebrew/bin/aws-sso ${=_args} eval -c)
 }
 
-compdef __aws_sso_profile_complete aws-sso-profile
-complete -C /opt/homebrew/bin/aws-sso aws-sso
+if (( $+functions[compdef] )); then
+  autoload -Uz +X bashcompinit && bashcompinit
+  compdef __aws_sso_profile_complete aws-sso-profile
+  complete -C /opt/homebrew/bin/aws-sso aws-sso
+fi

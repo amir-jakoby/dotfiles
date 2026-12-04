@@ -26,7 +26,6 @@ fi
 export ZSH_FAST_BOOT=1
 
 function {
-  export DOTFILES="${HOME}/.dotfiles"
   #
   # Zprezto
   #
@@ -173,8 +172,6 @@ if [[ -x "/opt/homebrew/Caskroom/miniconda/base/bin/conda" ]]; then
 fi
 # <<< conda initialize (lazy) <<<
 
-alias gcs="gh copilot suggest"
-alias gce="gh copilot explain"
 #export GOROOT=/usr/local/go
 #export PATH=$GOROOT/bin:$PATH
 __path_prepend "/opt/homebrew/opt/llvm/bin"
@@ -187,7 +184,6 @@ else
 fi
 __path_append "$GOPATH/bin"
 __path_append "$HOME/Code/sandbox/bin"
-__path_prepend "$HOME/dotfiles/bin/bin"
 
 if command -v go >/dev/null; then
   go() {
@@ -233,8 +229,6 @@ autoload -Uz add-zsh-hook
 add-zsh-hook precmd _fix_ssh_auth_sock
 _init_tmux_prompt_context
 
-alias openpr="$HOME/dotfiles/scripts/open-pr.sh"
-
 alias cat="bat --paging=never"
 
 # Lazy-load 1Password CLI hooks and completions.
@@ -246,23 +240,16 @@ if [[ -r "$HOME/.config/op/plugins.sh" ]]; then
   }
 fi
 
-
 typeset -U path
-path=(/opt/homebrew/bin $path)
-
-typeset -U path
-path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
-
-# amp
-export PATH="$HOME/.local/bin:$PATH"
-
-# custom scripts
-export PATH="$HOME/executable_bin:$PATH"
-
-# opencode
-export PATH="$HOME/.config/opencode/node_modules/.bin:$PATH"
-export PATH="$HOME/.opencode/bin:$PATH"
-export PATH="/opt/homebrew/sbin:$PATH"
+path=(
+  /opt/homebrew/sbin
+  /opt/homebrew/bin
+  "$HOME/.opencode/bin"
+  "$HOME/.config/opencode/node_modules/.bin"
+  "$HOME/bin"
+  "$HOME/.local/bin"
+  $path
+)
 
 # ttyd with Nerd Font + goodies
 alias ttyd='ttyd \
@@ -278,7 +265,7 @@ alias ttyd='ttyd \
 # OpenClaw completion is intentionally not generated during shell startup.
 # It may install/update Node packages, which can block new shells for minutes.
 if (( $+commands[openclaw] )); then
-  [[ -s "$ZSH_COMPLETIONS_DIR/_openclaw" ]] && source "$ZSH_COMPLETIONS_DIR/_openclaw"
+  (( $+functions[compdef] )) && [[ -s "$ZSH_COMPLETIONS_DIR/_openclaw" ]] && source "$ZSH_COMPLETIONS_DIR/_openclaw"
 
   zsh-refresh-openclaw-completion() {
     __refresh_completion_cache openclaw 1 completion --shell zsh
@@ -288,7 +275,7 @@ fi
 # kubie (shell-local Kubernetes context isolation)
 if (( $+commands[kubie] )); then
   __refresh_completion_cache kubie 0 completion zsh
-  [[ -s "$ZSH_COMPLETIONS_DIR/_kubie" ]] && source "$ZSH_COMPLETIONS_DIR/_kubie"
+  (( $+functions[compdef] )) && [[ -s "$ZSH_COMPLETIONS_DIR/_kubie" ]] && source "$ZSH_COMPLETIONS_DIR/_kubie"
 
   alias kb='kubie'
 fi

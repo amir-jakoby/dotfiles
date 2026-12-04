@@ -39,3 +39,15 @@ bindkey '\e[3~' delete-char
 # Emacs-style bindings
 bindkey '^a' beginning-of-line
 bindkey '^e' end-of-line
+
+# Option+Left/Right - move by word (Ghostty/iTerm send these escape sequences)
+bindkey '^[[1;3D' backward-word                     # [Option-Left]
+bindkey '^[[1;3C' forward-word                      # [Option-Right]
+bindkey '^[b' backward-word                         # [Option-b] fallback
+bindkey '^[f' forward-word                          # [Option-f] fallback
+
+# Option+Enter - insert literal newline for multi-line edits
+_insert-newline() { LBUFFER+=$'\n' }
+zle -N _insert-newline
+bindkey '^[^M' _insert-newline                      # [Option-Enter]
+bindkey '^[\r' _insert-newline                      # [Option-Enter] (alt sequence)
