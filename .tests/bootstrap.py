@@ -66,9 +66,13 @@ def check_profile(root, role):
         # Existing installations can predate hostRole.
         config.write_text("\n".join(line for line in config.read_text().splitlines()
                                     if not line.strip().startswith("hostRole =")))
-    assert cm("cat", home / ".env.private").stdout.count("fixture-value") == 2
-    names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     is_mini = role == "mini"
+    private = cm("cat", home / ".env.private").stdout
+    assert private.count("fixture-value") == (4 if is_mini else 2)
+    # The mini fleet tools and launchd watchers need these keys in every shell.
+    for key in ("LINEAR_API_KEY", "PAGERDUTY_TOKEN"):
+        assert (f'export {key}="fixture-value"' in private) == is_mini, key
+    names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
                   ".config/tmux/tmux.conf", "bin/tmux-agent-metadata", ".tmux-pane-log.sh",
                   "bin/agent-status", "bin/agent-sidebar"]:
@@ -83,6 +87,26 @@ def check_profile(root, role):
     cm("apply", "--exclude", "externals,scripts", *selected)
     assert (home / ".zshenv").stat().st_mode & 0o777 == 0o600
     assert "fixture-value" not in (home / ".zshenv").read_text()
+    assert 'source "$HOME/.env.private"' in (home / ".zshenv").read_text()
+    assert "**/.claude/settings.local.json" in (home / ".gitignore.global").read_text()
+    assert "REDACTED_INTERNAL_URL" not in (home / ".zsh/aliases.zsh").read_text()
+    assert "hub alias" not in (home / ".zsh/aliases.zsh").read_text()
+    # Cursor settings JSONC must preserve indentation on template branches.
+    cursor_text = (home / ".config/cursor/settings.json").read_text()
+    assert '\n        "editor.defaultFormatter":' in cursor_text
+    assert '\n    "update.releaseTrack":' in cursor_text
+    # Antigravity CLI settings modify script must preserve existing keys and be idempotent.
+    ag_settings = home / ".gemini/antigravity-cli/settings.json"
+    ag_settings.parent.mkdir(parents=True, exist_ok=True)
+    ag_settings.write_text('{"colorScheme": "tokyo night", "trustedWorkspaces": ["/tmp"]}\n')
+    cm("apply", ag_settings)
+    ag_parsed = json.loads(ag_settings.read_text())
+    assert ag_parsed["colorScheme"] == "tokyo night" and ag_parsed["trustedWorkspaces"] == ["/tmp"]
+    assert ag_parsed["enableTerminalSandbox"] is False
+    assert ag_settings.stat().st_mode & 0o777 == 0o600
+    before = ag_settings.read_text()
+    cm("apply", ag_settings)
+    assert ag_settings.read_text() == before
     for name, target in [("private_config", ".config/ghostty/config"), ("settings.json", ".pi/agent/settings.json"),
                          ("dot_tmux.conf", ".tmux.conf")]:
         expected = source / ".chezmoitemplates" / (role or "macbook") / name
@@ -116,15 +140,22 @@ def check_profile(root, role):
     check_research_preferences(cm, home, is_mini)
     check_cursor_links(cm, home)
     check_mini_ownership(cm, home, names, is_mini, env)
-    helpers = home / "executable_bin"
+    helpers = home / "bin"
     expected_helpers = {"ccat", "docker-kill-all", "docker-remove-all-images",
                         "docker-remove-dangling-images", "docker-remove-stopped-images",
                         "git-checkout-pr", "git-delete-merged", "git-update", "orgid-hash"}
+    if is_mini:
+        expected_helpers |= {"agent-sidebar", "agent-status", "tmux-agent-metadata"}
     assert {p.name for p in helpers.iterdir()} == expected_helpers
     retired = helpers / "rotate-password"
     retired.touch()
+    legacy_dir = home / "executable_bin"
+    legacy_dir.mkdir(exist_ok=True)
+    legacy_helper = legacy_dir / "git-update"
+    legacy_helper.touch()
     cm("apply", "--exclude", "scripts,externals")
     assert not retired.exists()
+    assert not legacy_helper.exists()
     bat = fake / "bat"
     bat.write_text('#!/bin/sh\ntest "$1" = --style=plain && test "$2" = --paging=never && test "$3" = -- && cat "$4"\n')
     bat.chmod(0o755)
@@ -170,6 +201,12 @@ def check_shell_ui(home, env, is_mini):
     piped = shell("print -r -- ready", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
     assert piped.stdout == b"ready\n", piped.stdout
     assert b"can't change option: zle" not in piped.stderr
+    dumb_env = dict(env, ZDOTDIR=str(home), TERM="dumb")
+    dumb = subprocess.run(["/bin/zsh", "-ic", "print -r -- ready"], cwd=home, env=dumb_env,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          timeout=15, check=True)
+    assert dumb.stdout == b"ready\n", dumb.stdout
+    assert b"compdef" not in dumb.stderr, dumb.stderr
     master, slave = pty.openpty()
     try:
         result = home / "effective-format"
@@ -204,7 +241,7 @@ def check_research_preferences(cm, home, is_mini):
 
 
 def check_cursor_links(cm, home):
-    hook = home / "link-cursor-settings.sh"
+    hook = home / "40-link-cursor-settings.sh"
     cursor = home / "Library/Application Support/Cursor/User"
     managed = home / ".config/cursor"
     # First apply before the app is installed.
@@ -220,11 +257,13 @@ def check_cursor_links(cm, home):
     external = home / "existing-bindings.json"
     external.write_text("[]")
     bindings.symlink_to(external)
+    cm("state", "delete-bucket", "--bucket=entryState")
     cm("apply", hook)
     assert not settings.is_symlink() and settings.read_text() == '{"editor":"local"}'
     assert bindings.samefile(external)
-    # A missing link is repaired on a later apply.
+    # A missing link is repaired when the script runs again.
     bindings.unlink()
+    cm("state", "delete-bucket", "--bucket=entryState")
     cm("apply", hook)
     assert bindings.samefile(managed / bindings.name)
 
@@ -408,6 +447,7 @@ def check_mini_ownership(cm, home, names, is_mini, env):
     config = home / ".ssh/config"
     include = "~/.ssh/config.d/mini-fleet.conf"
     assert (include in config.read_text()) == is_mini
+    assert ("Host macmini amirs-mac-mini" in config.read_text()) != is_mini
     if is_mini:
         snippet = home / ".ssh/config.d/mini-fleet.conf"
         snippet.parent.mkdir(parents=True, exist_ok=True)

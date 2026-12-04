@@ -13,10 +13,10 @@ unalias http-serve
 http-serve() {
   local port=${1:-8080}
 
-  if [[ -x $(which http-server) ]]; then
-    http-server -p $port
+  if (( $+commands[http-server] )); then
+    http-server -p "$port"
   else
-    python -m SimpleHTTPServer $port
+    python3 -m http.server "$port"
   fi
 }
 

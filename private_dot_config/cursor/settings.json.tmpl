@@ -81,11 +81,11 @@
         "editor.defaultFormatter": "trunk.io"
     },
     "[markdown]": {
-{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+{{- if eq (default "macbook" (get . "hostRole")) "mini" }}
         "editor.defaultFormatter": "trunk.io"
-{{ else -}}
+{{- else }}
         "editor.defaultFormatter": "DavidAnson.vscode-markdownlint"
-{{ end -}}
+{{- end }}
     },
     "gitlens.launchpad.indicator.enabled": false,
     "terminal.integrated.shellIntegration.history": 1000,
@@ -123,11 +123,11 @@
         }
     ],
     "cursor.aipreview.enabled": true,
-{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+{{- if eq (default "macbook" (get . "hostRole")) "mini" }}
     "update.releaseTrack": "prerelease",
-{{ else -}}
+{{- else }}
     "update.releaseTrack": "stable",
-{{ end -}}
+{{- end }}
     "editor.accessibilitySupport": "off",
     "cursor.composer.collapsePaneInputBoxPills": true,
     "cursor.composer.shouldAllowCustomModes": true,
@@ -1001,7 +1001,7 @@
         "mcp__Chrome_DevTools__wait_for"
     ],
     "gitlens.plusFeatures.enabled": false,
-{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
+{{- if ne (default "macbook" (get . "hostRole")) "mini" }}
     "window.autoDetectColorScheme": false,
     "yaml.disableSchemaDetection": [
         "**/.github/workflows/*.yml",
@@ -1014,5 +1014,5 @@
     "remote.SSH.remotePlatform": {
         "amirs-mac-mini.tail0c89de.ts.net": "macOS"
     },
-{{ end -}}
+{{- end }}
 }

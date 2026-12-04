@@ -27,6 +27,7 @@ bin/agent-sidebar
 # The mini uses the agent-scripts instructions and the active plugin defaults.
 .config/opencode/AGENTS.md
 .config/opencode/oh-my-opencode.json
+.config/ghostty/themes
 .config/ghostty/themes/herdr-ghostty
 .pi/agent/models.json
 .local/share/dotfiles/bin/pi

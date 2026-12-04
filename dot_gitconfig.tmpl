@@ -12,11 +12,11 @@
 	amend = commit --amend
 	checkout-pr = "!git-checkout-pr"
 	get-commit-message = "!git log --format=%B -n 1"
-	up = "!\"$HOME/executable_bin/git-update\""
+	up = "!\"$HOME/bin/git-update\""
 [submodule]
 	recurse = true
 [github]
-	user = amir-jakoby	
+	user = amir-jakoby
 [core]
 	excludesfile = ~/.gitignore.global
 	pager = delta
@@ -33,19 +33,16 @@
 [color]
 	ui = true
 
-[hub]
-	protocol = ssh
-
 [mergetool]
 	prompt = false
 
 [diff]
-    tool = cursor
+	tool = cursor
 [difftool "cursor"]
-    cmd = cursor --wait --diff $LOCAL $REMOTE
+	cmd = cursor --wait --diff $LOCAL $REMOTE
 
-[branch]
-	autosetuprebase = always
+[pull]
+	rebase = true
 
 [commit]
 	gpgsign = true
@@ -78,7 +75,5 @@
 	process = git-lfs filter-process
 	required = true
 	clean = git-lfs clean -- %f
-{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 [include]
 	path = ~/.config/git/dotfiles-local.inc
-{{ end -}}

@@ -1,5 +1,7 @@
 {{- if eq .chezmoi.os "darwin" -}}
 #!/bin/sh
+# Cursor settings: {{ includeTemplate "private_dot_config/cursor/settings.json.tmpl" . | sha256sum }}
+# Cursor keybindings: {{ include "private_dot_config/cursor/keybindings.json" | sha256sum }}
 set -eu
 cursor_dir="$HOME/Library/Application Support/Cursor/User"
 mkdir -p "$cursor_dir"

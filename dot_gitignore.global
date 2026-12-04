@@ -106,3 +106,5 @@ ehthumbs.db
 
 **/.atmos/cache.yaml
 
+**/.claude/settings.local.json
+

@@ -47,7 +47,7 @@ path+=("$HOME/.cargo/bin")
 export PATH="$HOME/.bun/bin:$PATH"
 
 typeset -U path
-path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
+path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" "$HOME/bin" $path)
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 [[ ( ${HERDR_ENV:-} == 1 || -n ${HC_TERMINAL_ID:-} ) && -d "$HOME/.local/lib/lane-bin" ]] && path=("$HOME/.local/lib/lane-bin" $path)
 {{ end -}}

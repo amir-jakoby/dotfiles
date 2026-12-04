@@ -6,10 +6,17 @@ Include ~/.orbstack/ssh/config
 Host *
   ServerAliveInterval 15
   AddKeysToAgent yes
-  IdentityFile ~/.ssh/id_rsa
+  UseKeychain yes
   IdentityFile ~/.ssh/id_ed25519
+  IdentityFile ~/.ssh/id_rsa
 
 Host github.com
   HostName github.com
   User git
   IdentityFile ~/.ssh/id_ed25519
+{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
+
+Host macmini amirs-mac-mini
+  HostName 100.123.4.111
+  User amirjakoby
+{{ end -}}
