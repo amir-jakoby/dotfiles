@@ -68,10 +68,10 @@ def check_profile(root, role):
                                     if not line.strip().startswith("hostRole =")))
     is_mini = role == "mini"
     private = cm("cat", home / ".env.private").stdout
-    assert private.count("fixture-value") == (4 if is_mini else 2)
-    # The mini fleet tools and launchd watchers need these keys in every shell.
+    assert private.count("fixture-value") == 2
+    # API tokens stay scoped to dotfiles-with rather than exported into every shell.
     for key in ("LINEAR_API_KEY", "PAGERDUTY_TOKEN"):
-        assert (f'export {key}="fixture-value"' in private) == is_mini, key
+        assert key not in private, key
     names = set(cm("managed", "--exclude", "externals,scripts", "--path-style", "relative").stdout.splitlines())
     for fleet in [".codex/hooks.json", ".codex/hooks/tmux-bridge.sh", ".tmux-agent-art.sh", ".tmux-agent-control-mode.sh",
                   ".config/tmux/tmux.conf", "bin/tmux-agent-metadata", ".tmux-pane-log.sh",
@@ -317,12 +317,15 @@ def check_homebrew_installer(cm, root, fake):
 
 def check_credentials(launcher_dir, attached):
     op = launcher_dir / "dotfiles-op"
-    op.write_text("""#!/bin/bash
+    op_log = Path(attached["XDG_CACHE_HOME"]) / "op-calls.log"
+    op.write_text(f"""#!/bin/bash
 set -eu
+echo call >> {str(op_log)!r}
+if [[ -n ${{FAKE_OP_FAIL:-}} ]]; then exit 1; fi
 [[ $1 == run && $2 == --no-masking && $3 == -- ]]
 shift 3
-for key in DD_API_KEY DD_APP_KEY LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY; do
-  if [[ ${!key:-} == op://* ]]; then export "$key=resolved"; fi
+for key in DD_API_KEY DD_APP_KEY LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY PAGERDUTY_TOKEN; do
+  if [[ ${{!key:-}} == op://* ]]; then export "$key=resolved"; fi
 done
 exec "$@"
 """)
@@ -340,6 +343,36 @@ exec "$@"
     assert launch("agents", {"LINEAR_API_KEY": "caller"},
                   clean + ' && test "$LINEAR_API_KEY" = caller && test "$LANGFUSE_MCP_AUTH" = "Basic cmVzb2x2ZWQ6cmVzb2x2ZWQ="').returncode == 0
     assert launch("agents", {"LANGFUSE_PUBLIC_KEY": "partial"}, "exit 99").returncode == 2
+    # Opt-in TTL cache for high-frequency LaunchAgents: resolves once, reuses 0600 cache,
+    # respects caller overrides, invalidates on profile update, and survives op outages.
+    op_log.write_text("")
+    cached_env = {"DOTFILES_WITH_CACHE_TTL": "3600"}
+    r = launch("pagerduty", cached_env, clean + ' && test "$PAGERDUTY_TOKEN" = resolved')
+    assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+    cache_file = Path(attached["XDG_CACHE_HOME"]) / "dotfiles-with/pagerduty.env"
+    assert cache_file.stat().st_mode & 0o777 == 0o600
+    assert cache_file.parent.stat().st_mode & 0o777 == 0o700
+    assert op_log.read_text().count("call") == 1
+    assert launch("pagerduty", cached_env, clean + ' && test "$PAGERDUTY_TOKEN" = resolved').returncode == 0
+    assert op_log.read_text().count("call") == 1
+    assert launch("pagerduty", {**cached_env, "PAGERDUTY_TOKEN": "caller"},
+                  clean + ' && test "$PAGERDUTY_TOKEN" = caller').returncode == 0
+    assert op_log.read_text().count("call") == 1
+    # Expired cache falls back to stale cache if 1Password is transiently unavailable.
+    old = cache_file.stat().st_mtime - 7200
+    os.utime(cache_file, (old, old))
+    fallback = launch("pagerduty", {**cached_env, "FAKE_OP_FAIL": "1"},
+                      clean + ' && test "$PAGERDUTY_TOKEN" = resolved')
+    assert fallback.returncode == 0 and "using cached credentials" in fallback.stderr
+    assert op_log.read_text().count("call") == 2
+    # Profile file update invalidates fresh cache.
+    assert launch("pagerduty", cached_env, 'test "$PAGERDUTY_TOKEN" = resolved').returncode == 0
+    assert op_log.read_text().count("call") == 3
+    refs_file = Path(attached["XDG_CONFIG_HOME"]) / "dotfiles/secrets/pagerduty.env"
+    future = cache_file.stat().st_mtime + 10
+    os.utime(refs_file, (future, future))
+    assert launch("pagerduty", cached_env, 'test "$PAGERDUTY_TOKEN" = resolved').returncode == 0
+    assert op_log.read_text().count("call") == 4
 
 
 def check_completion_refresh(home, root, fake, env):

@@ -87,7 +87,8 @@ Apps like OpenCode, Antigravity CLI, `last30days`, and Codex write to their own 
    - Create `private_dot_config/private_dotfiles/secrets/<profile>.env.tmpl` containing `ENV_VAR=op://{{ default "Dotfiles" (get . "opVault") }}/<item>/<field>`.
    - Optionally add a symlink `dot_local/share/dotfiles/bin/symlink_<cmd>` pointing to `dotfiles-with` and map `<cmd>` in `dot_local/share/dotfiles/bin/executable_dotfiles-with`.
 2. **Rotate a secret**: update the item in your configured `opVault` in 1Password. `dotfiles-with` picks it up on the next invocation; run `chezmoi apply` to refresh rendered files (`~/.env.private`, `~/.config/last30days/.env`, `~/.gitconfig`).
-3. **Never commit raw secrets**: `make lint` and CI reject common token prefixes and CRLF drift.
+3. **High-frequency LaunchAgents**: wrap the daemon command with `dotfiles-with <profile> <cmd>` and set `DOTFILES_WITH_CACHE_TTL=3600` in the plist's `EnvironmentVariables` to avoid burning 1Password Service Account rate limits while keeping zero global API tokens in shell startup files.
+4. **Never commit raw secrets**: `make lint` and CI reject common token prefixes and CRLF drift.
 
 ---
 
