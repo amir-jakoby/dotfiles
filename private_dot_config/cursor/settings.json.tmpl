@@ -22,8 +22,8 @@
     "github.copilot.editor.enableAutoCompletions": true,
     "terminal.integrated.copyOnSelection": true,
     "vs-kubernetes": {
-        "vscode-kubernetes.minikube-path-mac": "/Users/amirjakoby/.vs-kubernetes/tools/minikube/darwin-arm64/minikube",
-        "vscode-kubernetes.helm-path-mac": "/Users/amirjakoby/.vs-kubernetes/tools/helm/darwin-arm64/helm",
+        "vscode-kubernetes.minikube-path-mac": "{{ .chezmoi.homeDir }}/.vs-kubernetes/tools/minikube/darwin-arm64/minikube",
+        "vscode-kubernetes.helm-path-mac": "{{ .chezmoi.homeDir }}/.vs-kubernetes/tools/helm/darwin-arm64/helm",
         "vs-kubernetes.crd-code-completion": "enabled"
     },
     "kubernetes-yaml-formatter.compactSequenceIndent": false,
@@ -196,7 +196,7 @@
             "args": [
                 "run",
                 "--directory",
-                "/Users/amirjakoby/Code/sawmills-guides-mcp",
+                "{{ .chezmoi.homeDir }}/Code/sawmills-guides-mcp",
                 "mcp",
                 "run",
                 "main.py"
@@ -1011,8 +1011,5 @@
         "**/.forgejo/workflows/*.yml",
         "**/.forgejo/workflows/*.yaml"
     ],
-    "remote.SSH.remotePlatform": {
-        "amirs-mac-mini.tail0c89de.ts.net": "macOS"
-    },
 {{- end }}
 }

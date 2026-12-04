@@ -1,6 +1,7 @@
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 Include ~/.ssh/config.d/mini-fleet.conf
 {{ end -}}
+Include ~/.ssh/config.d/local.conf
 Include ~/.orbstack/ssh/config
 
 Host *
@@ -15,9 +16,3 @@ Host github.com
   HostName github.com
   User git
   IdentityFile ~/.ssh/id_ed25519
-{{ if ne (default "macbook" (get . "hostRole")) "mini" -}}
-
-Host macmini amirs-mac-mini
-  HostName 100.123.4.111
-  User amirjakoby
-{{ end -}}

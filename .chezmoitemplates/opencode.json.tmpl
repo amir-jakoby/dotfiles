@@ -374,7 +374,7 @@
   "lsp": {
     "rust-analyzer": {
       "command": [
-        "/Users/amirjakoby/.cargo/bin/rust-analyzer"
+        {{ joinPath .chezmoi.homeDir ".cargo/bin/rust-analyzer" | toJson }}
       ],
       "extensions": [
         ".rs"
@@ -442,7 +442,7 @@
         "@rlabs-inc/gemini-mcp"
       ],
       "environment": {
-        "GEMINI_API_KEY": {{ secret "op://twc5qlrgqquiaworifv5eczvhy/Gemini/api_key" | quote }}
+        "GEMINI_API_KEY": {{ secret (printf "op://%s/Gemini/api_key" (default "Dotfiles" (get . "opVault"))) | quote }}
       }
     },
     "notion": {

@@ -12,8 +12,9 @@ lint:
 	@python3 -m py_compile .tests/bootstrap.py
 	@echo "==> Checking for CRLF line endings"
 	@! git grep -I --files-with-matches $$'\r' -- .
-	@echo "==> Checking for accidental literal secret patterns"
-	@! git grep -nE '(ops_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|lin_api_[A-Za-z0-9]{20,}|xox[bap]-[A-Za-z0-9-]{15,})' -- .
+	@echo "==> Checking for accidental literal secret or private-host patterns"
+	@! git grep -nE '(ops_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|lin_api_[A-Za-z0-9]{20,}|xox[bap]-[A-Za-z0-9-]{15,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16})' -- . ':!Makefile'
+	@! git grep -nE '(tail[0-9a-f]{4,}\.ts\.net|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+|op://[a-z0-9]{26}/|/Users/[a-zA-Z0-9._-]+)' -- . ':!Makefile'
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		echo "==> Running shellcheck"; \
 		shellcheck -S warning $(BASH_SCRIPTS); \

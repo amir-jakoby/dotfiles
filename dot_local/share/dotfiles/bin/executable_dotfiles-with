@@ -72,8 +72,6 @@ case $profile in
   datadog) require_pair DD_API_KEY DD_APP_KEY ;;
   agents) [[ -n ${LANGFUSE_MCP_AUTH:-} ]] || require_pair LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY ;;
   github-amir) require_pair GH_TOKEN AMIR_GITHUB_TOKEN ;;
-  github-ishai) require_pair GH_TOKEN ISHAI_GITHUB_TOKEN ;;
-  github-yogev) require_pair GH_TOKEN YOGEV_GITHUB_TOKEN ;;
 esac
 
 # op run resolves exported references. Fill only missing variables so the

@@ -27,13 +27,6 @@ format = 'on [$symbol($profile )(\($region\) )]($style) '
 [aws.region_aliases]
 us-east-1 = "ue1"
 
-[aws.profile_aliases]
-"core-root/AdministratorAccess" = "core-root/admin"
-"plat-prod/AdministratorAccess" = "plat-prod/admin"
-"plat-sandbox/AdministratorAccess" = "plat-sandbox/admin"
-"plat-staging/AdministratorAccess" = "plat-staging/admin"
-"codex-staging-admin" = "codex-staging"
-
 [buf]
 symbol = " "
 
@@ -114,13 +107,13 @@ symbol = "☸ "
 format = 'on [$symbol$context(::$namespace)]($style) '
 
 [[kubernetes.contexts]]
-context_pattern = '^arn:aws:eks:.*:cluster/sawmills-plat-ue1-prod-eks-cluster$'
-context_alias = 'plat-prod'
+context_pattern = '^arn:aws:eks:.*:cluster/.*-prod-eks-cluster$'
+context_alias = 'prod'
 style = 'bold red'
 
 [[kubernetes.contexts]]
-context_pattern = '^sawmills-plat-ue1-prod-eks-cluster$'
-context_alias = 'plat-prod'
+context_pattern = '^.*-prod-eks-cluster$'
+context_alias = 'prod'
 style = 'bold red'
 
 [[kubernetes.contexts]]
@@ -139,8 +132,13 @@ context_alias = 'prod-eks'
 style = 'bold red'
 
 [[kubernetes.contexts]]
-context_pattern = '^arn:aws:eks:.*:cluster/sawmills-plat-ue1-staging-eks-cluster$'
-context_alias = 'plat-staging'
+context_pattern = '^arn:aws:eks:.*:cluster/.*-staging-eks-cluster$'
+context_alias = 'staging'
+style = 'bold yellow'
+
+[[kubernetes.contexts]]
+context_pattern = '^.*-staging-eks-cluster$'
+context_alias = 'staging'
 style = 'bold yellow'
 
 [[kubernetes.contexts]]
@@ -154,8 +152,8 @@ context_alias = 'staging'
 style = 'bold yellow'
 
 [[kubernetes.contexts]]
-context_pattern = '^sawmills-plat-ue1-sandbox-eks-cluster$'
-context_alias = 'plat-sandbox'
+context_pattern = '^.*-sandbox-eks-cluster$'
+context_alias = 'sandbox'
 style = 'bold cyan'
 
 [[kubernetes.contexts]]

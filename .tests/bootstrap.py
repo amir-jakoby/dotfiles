@@ -467,7 +467,7 @@ def check_mini_ownership(cm, home, names, is_mini, env):
     config = home / ".ssh/config"
     include = "~/.ssh/config.d/mini-fleet.conf"
     assert (include in config.read_text()) == is_mini
-    assert ("Host macmini amirs-mac-mini" in config.read_text()) != is_mini
+    assert "Include ~/.ssh/config.d/local.conf" in config.read_text()
     # Verify both Apple SSH and any Homebrew/OpenSSH binary accept the rendered config.
     ssh_probe = home / ".ssh/test-probe-config"
     ssh_probe.write_text(config.read_text().replace("~/", str(home) + "/"))

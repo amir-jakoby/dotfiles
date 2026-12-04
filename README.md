@@ -38,7 +38,7 @@ Both Macs share the same repository and `machine = "personal"` config while bran
 
 | Capability | `macbook` (Primary Workstation) | `mini` (Always-On Fleet Host) |
 |---|---|---|
-| **SSH routing** | `Host macmini amirs-mac-mini` Tailscale alias | Includes `~/.ssh/config.d/mini-fleet.conf` |
+| **SSH routing** | Includes `~/.ssh/config.d/local.conf` for private hosts | Includes `~/.ssh/config.d/mini-fleet.conf` + `local.conf` |
 | **Terraform** | `hashicorp/tap/terraform` | `tfenv` |
 | **Shell extras** | `direnv`, `aws-sso`, Antigravity IDE path, ANSI fzf-tab colors | Autonomous `claude`/`codex` flags, Herdr `HC_TERMINAL_ID` + `lane-bin` guards, `brew()` via `gh auth token` |
 | **Tmux & Agents** | Clean tmux + sesh + Catppuccin Mocha + Floax + Thumbs | Fleet tmux + `tmux-agent-indicator`, dashboard, sidebar, picker, pane logger, Codex hooks seed |
@@ -76,7 +76,7 @@ cd ~/.local/share/chezmoi && make check
 | **Shell** | Zsh + [Prezto](https://github.com/sorin-ionescu/prezto) (fast-boot deferred modules), [Starship](https://starship.rs/), [fzf](https://github.com/junegunn/fzf) + pinned [fzf-tab](https://github.com/Aloxaf/fzf-tab), cached atomic completions, guarded `compdef` for `TERM=dumb` shells |
 | **Modern CLI** | `zoxide`, `atuin`, `eza`, `bat` (`ccat`), `ripgrep`, `fd`, `delta`, `lazygit`, `yazi`, `jq`, `yq`, `k9s`, `kubectx`, `stern`, `granted`, `atmos` |
 | **Runtimes** | [mise](https://mise.jdx.dev/) owns `go`, `node`, `python`, `rust` (with `go.set_gobin = false` and idiomatic version files); per-host `Brewfile` owns Terraform and system packages |
-| **Git & SSH** | GPG commit/tag signing, `delta`, `diff.algorithm = histogram`, `merge.conflictStyle = zdiff3`, `rerere`, `pull.rebase`, `push.autoSetupRemote`, `fetch.prune`, `fsckObjects`, `git-lfs`, Sawmills HTTPS→SSH rewrite, optional `~/.config/git/dotfiles-local.inc`; SSH `IgnoreUnknown UseKeychain` + `UseKeychain yes` + `id_ed25519` preference |
+| **Git & SSH** | GPG commit/tag signing, `delta`, `diff.algorithm = histogram`, `merge.conflictStyle = zdiff3`, `rerere`, `pull.rebase`, `push.autoSetupRemote`, `fetch.prune`, `fsckObjects`, `git-lfs`, optional `~/.config/git/dotfiles-local.inc`; SSH `IgnoreUnknown UseKeychain` + `UseKeychain yes` + `id_ed25519` preference + `~/.ssh/config.d/local.conf` |
 | **Terminal & Editor** | Ghostty (role-specific config), tmux + `sesh` + pinned plugin installer, Grok Build (Cursor) settings & keybindings auto-symlinked on macOS |
 | **AI & Agent Tooling** | Per-process credential wrappers (`claude`, `codex`, `pi`, `linear`, `pd`, `clerk`, `dd-pup`, `ldcli`, `drata`), idempotent `modify_*` configs for Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`), OpenCode (`opencode.json`), and `last30days` (`.env`), plus `herdr-core` shell bootstrap |
 | **Shared Helpers (`~/bin`)** | `ccat`, `git-update` (`git up`), `git-delete-merged`, `git-checkout-pr`, `orgid-hash`, hardened `docker-*` cleanup helpers, plus mini-only `agent-status`, `agent-sidebar`, `tmux-agent-metadata` |

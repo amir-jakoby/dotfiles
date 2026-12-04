@@ -1,12 +1,13 @@
 {{- /* chezmoi:modify-template */ -}}
 {{- /* Preserve every app-owned line, including consent, comments and unknown settings. */ -}}
 {{- $original := .chezmoi.stdin -}}
+{{- $vault := default "Dotfiles" (get . "opVault") -}}
 {{- $credentials := dict
-    "AUTH_TOKEN" "op://twc5qlrgqquiaworifv5eczvhy/X Twitter Auth/AUTH_TOKEN"
-    "BRAVE_API_KEY" "op://twc5qlrgqquiaworifv5eczvhy/Brave Search API Key/credential"
-    "CT0" "op://twc5qlrgqquiaworifv5eczvhy/X Twitter Auth/CT0"
-    "OPENAI_API_KEY" "op://twc5qlrgqquiaworifv5eczvhy/OpenAI/credential"
-    "SCRAPECREATORS_API_KEY" "op://twc5qlrgqquiaworifv5eczvhy/ScrapeCreators API Key/credential"
+    "AUTH_TOKEN" (printf "op://%s/X Twitter Auth/AUTH_TOKEN" $vault)
+    "BRAVE_API_KEY" (printf "op://%s/Brave Search API Key/credential" $vault)
+    "CT0" (printf "op://%s/X Twitter Auth/CT0" $vault)
+    "OPENAI_API_KEY" (printf "op://%s/OpenAI/credential" $vault)
+    "SCRAPECREATORS_API_KEY" (printf "op://%s/ScrapeCreators API Key/credential" $vault)
 -}}
 {{- $pattern := printf "(?m)^[ \t]*(?:export[ \t]+)?(?:%s)[ \t]*=[^\n]*(?:\n|$)" (keys $credentials | join "|") -}}
 {{- $preferences := regexReplaceAll $pattern $original "" -}}

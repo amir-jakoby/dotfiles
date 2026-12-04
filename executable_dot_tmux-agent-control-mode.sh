@@ -166,7 +166,7 @@ refresh_running_titles() {
 }
 
 is_running() {
-    pgrep -f "/Users/amirjakoby/.tmux-agent-control-mode.sh run ${session_arg:-default}" >/dev/null 2>&1
+    pgrep -f "${HOME}/.tmux-agent-control-mode.sh run ${session_arg:-default}" >/dev/null 2>&1
 }
 
 write_snapshot() {
@@ -184,7 +184,7 @@ start_sidecar() {
 }
 
 stop_sidecar() {
-    pkill -f "/Users/amirjakoby/.tmux-agent-control-mode.sh run ${session_arg:-default}" >/dev/null 2>&1 || true
+    pkill -f "${HOME}/.tmux-agent-control-mode.sh run ${session_arg:-default}" >/dev/null 2>&1 || true
 }
 
 summary() {

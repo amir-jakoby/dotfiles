@@ -1,7 +1,8 @@
+{{- $vault := default "Dotfiles" (get . "opVault") -}}
 [user]
 	name = {{ .name }}
-	email = {{ secret "op://twc5qlrgqquiaworifv5eczvhy/GitHub/email" }}
-	signingkey = {{ secret "op://twc5qlrgqquiaworifv5eczvhy/GPG/key-id" }}
+	email = {{ secret (printf "op://%s/GitHub/email" $vault) }}
+	signingkey = {{ secret (printf "op://%s/GPG/key-id" $vault) }}
 [credential]
 	helper = osxkeychain
 [alias]
