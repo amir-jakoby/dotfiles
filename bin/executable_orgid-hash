@@ -18,7 +18,8 @@ fnv1a_32() {
     local mask=4294967295  # 2^32 - 1 (uint32 max)
 
     for ((i = 0; i < ${#str}; i++)); do
-        local byte=$(printf '%d' "'${str:$i:1}")
+        local byte
+        byte=$(printf '%d' "'${str:$i:1}")
         hash=$(( (hash ^ byte) * prime & mask ))
     done
 

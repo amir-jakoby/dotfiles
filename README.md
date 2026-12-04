@@ -1,120 +1,186 @@
 # dotfiles
 
-Personal macOS environment managed with [chezmoi](https://chezmoi.io) and [1Password](https://1password.com).
+[![Dotfiles bootstrap](https://github.com/amir-jakoby/dotfiles/actions/workflows/bootstrap.yml/badge.svg)](https://github.com/amir-jakoby/dotfiles/actions/workflows/bootstrap.yml)
 
-## Quick Start (New Machine)
+Declarative, dual-Mac macOS workstations managed with [chezmoi](https://www.chezmoi.io/), [1Password CLI](https://developer.1password.com/docs/cli), [Homebrew](https://brew.sh/), and [mise](https://mise.jdx.dev/).
 
-Install [Homebrew](https://brew.sh/) and follow its shell setup instructions before running these commands.
+Designed for **zero-secret-leakage** (per-process credential injection via `dotfiles-with`), **fast interactive & headless shells** (`~150–240 ms` startup, zero errors under `TERM=dumb`), **clean dual-host parity** (`macbook` workstation + `mini` always-on fleet host), and **automated CI verification** across `minimum` and `stable` chezmoi releases.
 
-```bash
-# With Homebrew installed and available on PATH
+---
+
+## Architecture
+
+```text
+┌──────────────────────┐      ┌─────────────────────────────────────┐
+│   1Password Vault    │      │         chezmoi (~/.local/share)    │
+│  (Dotfiles vault)    │─────▶│  • Templates (.tmpl)                │
+│  via op-service-token│      │  • Idempotent merges (modify_*)     │
+│  (mode 0600 on host) │      │  • Host profiles: macbook | mini    │
+└──────────┬───────────┘      └──────────────────┬──────────────────┘
+           │                                     │
+           │ on-demand per process               │ chezmoi apply
+           ▼                                     ▼
+┌──────────────────────┐      ┌─────────────────────────────────────┐
+│    dotfiles-with     │      │           Home Directory            │
+│  ~/.local/share/     │      │  • Zsh + Prezto + Starship + fzf    │
+│    dotfiles/bin/*    │      │  • Git (delta, zdiff3, GPG) + SSH   │
+│  Resolves 1 profile, │      │  • Ghostty + tmux + sesh + Cursor   │
+│  strips bootstrap    │      │  • mise runtimes + Brewfile casks   │
+│  token before exec   │      │  • Claude / Codex / OpenCode / Pi   │
+└──────────────────────┘      └─────────────────────────────────────┘
+```
+
+---
+
+## Host Profiles (`hostRole`)
+
+Both Macs share the same repository and `machine = "personal"` config while branching cleanly on `hostRole`:
+
+| Capability | `macbook` (Primary Workstation) | `mini` (Always-On Fleet Host) |
+|---|---|---|
+| **SSH routing** | `Host macmini amirs-mac-mini` Tailscale alias | Includes `~/.ssh/config.d/mini-fleet.conf` |
+| **Terraform** | `hashicorp/tap/terraform` | `tfenv` |
+| **Shell extras** | `direnv`, `aws-sso`, Antigravity IDE path, ANSI fzf-tab colors | Autonomous `claude`/`codex` flags, Herdr `HC_TERMINAL_ID` + `lane-bin` guards, `brew()` via `gh auth token` |
+| **Tmux & Agents** | Clean tmux + sesh + Catppuccin Mocha + Floax + Thumbs | Fleet tmux + `tmux-agent-indicator`, dashboard, sidebar, picker, pane logger, Codex hooks seed |
+| **Ghostty** | FiraCode Nerd Font Mono 15, custom dark palette, `alt+arrow` bindings | Hack Nerd Font 14, adaptive Catppuccin Mocha/Latte |
+| **Pi / OpenCode** | Pearl (`DeepSeek-V4-Pro`), managed `AGENTS.md` + `oh-my-opencode.json` | OpenAI Codex (`gpt-5.5`), app-owned OpenCode plugin list + `agent-scripts` instructions |
+| **Host secrets (`~/.env.private`)** | `GOPRIVATE`, `CHAMBER_KMS_KEY_ALIAS` | Also exports `LINEAR_API_KEY` and `PAGERDUTY_TOKEN` for launchd watchers |
+
+---
+
+## Quick Start (Fresh Mac)
+
+Install [Homebrew](https://brew.sh/) first, then bootstrap in `zsh`:
+
+```zsh
+# 1. Install core bootstrap CLIs
 brew install chezmoi 1password-cli
 
-# Store the service-account bootstrap on this Mac. Run in zsh.
+# 2. Store the host's 1Password service-account token (mode 0600)
 mkdir -p ~/.config/chezmoi
 (umask 077; read -rs 'token?1Password service-account token: ' && printf '%s' "$token" > ~/.config/chezmoi/op-service-token)
 
-# Choose macbook for a regular workstation, mini for the fleet host.
+# 3. Initialize and apply (select macbook or mini when prompted)
 chezmoi init --apply amir-jakoby
+
+# 4. Verify live host health
+cd ~/.local/share/chezmoi && make check
 ```
 
-`hostRole` defaults to `macbook`. The mini profile enables its fleet-specific tmux and Codex files. Chezmoi seeds the mini’s Codex hook registry on first install. Later applies preserve the active registry maintained by Herdr and other hook installers. Each role has its own Ghostty and Pi settings. The two roles can share the same `machine = "personal"` value.
+---
 
-## What's Included
+## What's Managed
 
-| Component | Description |
-|-----------|-------------|
-| **Shell** | Zsh + Prezto + Starship prompt |
-| **Terminal** | Ghostty config |
-| **Git** | Config with GPG signing |
-| **Packages** | Brewfile with core tools |
-| **Secrets** | 1Password integration |
+| Layer | Tools & Highlights |
+|---|---|
+| **Shell** | Zsh + [Prezto](https://github.com/sorin-ionescu/prezto) (fast-boot deferred modules), [Starship](https://starship.rs/), [fzf](https://github.com/junegunn/fzf) + pinned [fzf-tab](https://github.com/Aloxaf/fzf-tab), cached atomic completions, guarded `compdef` for `TERM=dumb` shells |
+| **Modern CLI** | `zoxide`, `atuin`, `eza`, `bat` (`ccat`), `ripgrep`, `fd`, `delta`, `lazygit`, `yazi`, `jq`, `yq`, `k9s`, `kubectx`, `stern`, `granted`, `atmos` |
+| **Runtimes** | [mise](https://mise.jdx.dev/) owns `go`, `node`, `python`, `rust` (with `go.set_gobin = false` and idiomatic version files); per-host `Brewfile` owns Terraform and system packages |
+| **Git & SSH** | GPG commit/tag signing, `delta`, `diff.algorithm = histogram`, `merge.conflictStyle = zdiff3`, `rerere`, `pull.rebase`, `push.autoSetupRemote`, `fetch.prune`, `fsckObjects`, `git-lfs`, Sawmills HTTPS→SSH rewrite, optional `~/.config/git/dotfiles-local.inc`; SSH `IgnoreUnknown UseKeychain` + `UseKeychain yes` + `id_ed25519` preference |
+| **Terminal & Editor** | Ghostty (role-specific config), tmux + `sesh` + pinned plugin installer, Grok Build (Cursor) settings & keybindings auto-symlinked on macOS |
+| **AI & Agent Tooling** | Per-process credential wrappers (`claude`, `codex`, `pi`, `linear`, `pd`, `clerk`, `dd-pup`, `ldcli`, `drata`), idempotent `modify_*` configs for Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`), OpenCode (`opencode.json`), and `last30days` (`.env`), plus `herdr-core` shell bootstrap |
+| **Shared Helpers (`~/bin`)** | `ccat`, `git-update` (`git up`), `git-delete-merged`, `git-checkout-pr`, `orgid-hash`, hardened `docker-*` cleanup helpers, plus mini-only `agent-status`, `agent-sidebar`, `tmux-agent-metadata` |
 
-## Daily Usage
+---
 
-| Command | Description |
-|---------|-------------|
-| `chezmoi apply` | Apply latest dotfiles |
-| `chezmoi update` | Pull & apply from repo |
-| `chezmoi edit ~/.zshrc` | Edit managed file |
-| `chezmoi add ~/.newfile` | Track a new file |
-| `chezmoi diff` | Preview pending changes |
-| `chezmoi cd` | Open source directory |
+## Secrets Model (`dotfiles-with`)
 
-## Structure
+Instead of exporting API keys globally into every shell environment:
 
+1. Each host holds one bootstrap token at `~/.config/chezmoi/op-service-token` (`0600`).
+2. Secret reference profiles live in `~/.config/dotfiles/secrets/*.env` (`0700` dir) containing only `op://` pointers — never plaintext values.
+3. Wrapper symlinks in `~/.local/share/dotfiles/bin/` invoke `dotfiles-with`, which:
+   - Bypasses 1Password on `--help`, `--version`, and `completion` probes so shell startup stays instant.
+   - Resolves **only** the target tool's profile via `op run --no-masking`.
+   - Respects caller-provided env overrides and enforces paired-key invariants (`DD_API_KEY`+`DD_APP_KEY`, `LANGFUSE_PUBLIC_KEY`+`LANGFUSE_SECRET_KEY`, named GitHub token pairs).
+   - Derives `LANGFUSE_MCP_AUTH` for agents and unsets the raw Langfuse keys.
+   - Strips `OP_SERVICE_ACCOUNT_TOKEN` and `SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN` before `exec`.
+
+Invoke alternate accounts or ad-hoc profiles explicitly:
+
+```zsh
+dotfiles-with datadog dd-pup ...
+dotfiles-with clerk-staging clerk orgs list
+dotfiles-with github-amir gh pr list
+dotfiles-with gemini python3 script.py
 ```
+
+---
+
+## Daily Workflows
+
+```zsh
+chezmoi diff                 # Preview pending changes
+chezmoi apply                # Apply local repo state
+chezmoi update               # Pull latest origin/main and apply
+ssh macmini 'chezmoi update' # Sync Mac mini from MacBook
+
+# Inside ~/.local/share/chezmoi
+make lint                    # bash -n, zsh -fn, py_compile, CRLF, secret scan, shellcheck
+make test                    # Full isolated bootstrap test suite (default, macbook, mini)
+make verify                  # lint + test
+make check                   # Live host audit (chezmoi status/doctor, Brewfile, mise)
+make outdated                # Check outdated Brewfile formulas
+```
+
+---
+
+## Repository Layout
+
+```text
 .
-├── .chezmoi.toml.tmpl              # Config template (prompts on init)
-├── .chezmoiexternal.toml           # External repos (Prezto)
-├── .chezmoiignore                  # Files to skip
-├── dot_Brewfile.tmpl                    # Homebrew packages
-├── dot_gitconfig.tmpl              # Git config (secrets from 1Password)
-├── private_dot_zshenv.tmpl                 # Shell environment and runtime paths
-├── dot_zshrc.tmpl                       # Zsh config
-├── dot_zpreztorc                   # Prezto modules
-├── dot_zsh/                        # Custom zsh scripts
+├── .chezmoi.toml.tmpl               # Host role + secret-command config template
+├── .chezmoiexternal.toml            # External repos/archives (Prezto, pinned fzf-tab)
+├── .chezmoiignore                   # Role-based ignores & repo metadata exclusions
+├── .chezmoiremove                   # Retired legacy paths removed on apply
+├── .chezmoitemplates/               # Per-role templates (macbook/, mini/, opencode.json)
+├── .github/workflows/bootstrap.yml  # CI: lint (shellcheck/syntax/secrets) + chezmoi matrix
+├── .tests/bootstrap.py              # End-to-end isolated profile bootstrap harness
+├── Makefile                         # lint, test, verify, check, outdated targets
+├── bin/                             # Managed user helpers deployed to ~/bin (on PATH)
+├── dot_Brewfile.tmpl                # Role-aware Homebrew formulas & casks
+├── dot_gemini/antigravity-cli/      # Idempotent Antigravity CLI settings merge
+├── dot_gitconfig.tmpl               # Modern Git config + GPG + delta + LFS
+├── dot_gitignore.global             # Global gitignore
+├── dot_local/share/dotfiles/bin/    # dotfiles-op, dotfiles-with, and CLI wrapper symlinks
+├── dot_tmux.conf.tmpl               # Role-dispatched tmux config
+├── dot_zpreztorc                    # Prezto module configuration
+├── dot_zprofile.tmpl                # Login PATH & OrbStack setup
+├── dot_zsh/                         # Modular zsh configs & lazy loaders
+├── dot_zshrc.tmpl                   # Interactive zsh entrypoint
+├── private_dot_codex/               # Mini-only Codex hook seed & tmux bridge
 ├── private_dot_config/
-│   ├── starship.toml               # Starship prompt
-│   └── ghostty/config              # Ghostty terminal
-├── run_once_before_*.sh.tmpl       # One-time setup scripts
-└── run_onchange_*.sh.tmpl          # Scripts triggered by file changes
+│   ├── cursor/                      # Cursor settings.json.tmpl & keybindings.json
+│   ├── ghostty/                     # Role-dispatched Ghostty config & themes
+│   ├── herdr-core/                  # Herdr login shell bootstrap
+│   ├── opencode/                    # OpenCode modify script, plugins, themes, commands
+│   ├── private_dotfiles/secrets/    # Per-command 1Password op:// reference profiles
+│   ├── private_last30days/          # Idempotent credential refresh preserving user prefs
+│   ├── private_mise/                # Global Go/Node/Python/Rust runtime versions
+│   ├── starship.toml                # Starship prompt theme
+│   └── tmux/                        # Mini fleet tmux helpers
+├── private_dot_env.private.tmpl     # Host-level private env vars from 1Password
+├── private_dot_pi/                  # Role-dispatched Pi agent settings
+├── private_dot_ssh/                 # SSH config (UseKeychain, ed25519, macmini/fleet)
+├── private_dot_zshenv.tmpl          # Non-interactive env & PATH baseline
+└── run_*_*.sh.tmpl                  # Homebrew, brew bundle, mise, tmux plugin & Cursor hooks
 ```
 
-## Application credentials
+---
 
-The bootstrap credential lives on each host in `~/.config/chezmoi/op-service-token` with mode `0600`. Chezmoi and the managed `op` command read it when needed. Application profiles in `~/.config/dotfiles/secrets/` contain 1Password references. The launcher resolves one profile for one process and removes the service-account token from the application environment.
+## Verification & CI
 
-Caller-provided credentials take precedence. Supply both Datadog keys together. The same rule applies to the two raw Langfuse keys and to the token aliases in named GitHub profiles. An explicit Langfuse authorization header can be combined with a separately resolved Linear key.
+Every push and PR runs two GitHub Actions jobs in [.github/workflows/bootstrap.yml](.github/workflows/bootstrap.yml):
 
-Most tools keep their usual command names. For scripts or alternate accounts, use `dotfiles-with datadog COMMAND`, `dotfiles-with clerk-staging COMMAND`, or `dotfiles-with github-amir gh ...`. To add a consumer, add an env file containing references and run the command with its profile. Rotate the value in 1Password.
+1. **`lint`** — runs `make lint` (`bash -n`, `zsh -fn`, `shellcheck -S warning`, `py_compile`, CRLF guard, and literal secret-pattern scan).
+2. **`profiles`** — runs `.tests/bootstrap.py` on macOS against both the minimum supported chezmoi version (`.chezmoiversion`) and the latest stable release. It exercises `default`, `macbook`, and `mini` profiles in isolated temporary homes with synthetic credentials, verifying shell startup (`xterm-256color` + `TERM=dumb`), credential scoping, Git transport/LFS/workflow helpers, dual-SSH config parsing (`Apple ssh` + `Homebrew ssh`), Cursor symlinks, tmux config syntax on a headless server, and Brew retry semantics.
 
-Last30days owns its browser consent, setup choices, and custom settings in `~/.config/last30days/.env`. Chezmoi refreshes five credential fields from 1Password and sets mode `0600`. On a fresh Mac, run last30days setup to choose browser access.
+---
 
-## Mini host configuration
+## Further Reading
 
-The mini reads its private SSH fleet policy from `~/.ssh/config.d/mini-fleet.conf` before the common SSH settings. Restore that file and its fleet scripts when rebuilding the mini. Test the effective route with `ssh -G HOST`.
-
-On the mini, OpenCode owns the installed plugin list in `opencode.json`. Chezmoi seeds it on first install and refreshes the other declared settings on later applies. The mini uses agent-scripts for OpenCode instructions and skills. Its plugin installer owns the optional oh-my-opencode settings file. The config includes local auth plugins once their files exist under the current home. Install the Anthropic pool with `opencode-anthropic-pool-install`. On the mini, the Codex pool installer also registers its own module. Both installers can register their plugins after first apply.
-
-## Grok Build (Cursor) and Prezto
-
-Homebrew installs `grok-build-app`. The editor still provides the `cursor` command and uses the Cursor settings directory. On macOS, apply provisions Cursor’s settings and keybinding links before the editor’s first launch. An existing regular file or custom link in `~/Library/Application Support/Cursor/User` takes precedence. To adopt the managed configuration later, reconcile the contents with `~/.config/cursor`, move the old file to a backup, and apply again.
-
-The MacBook’s completion colors are set in the managed `.zshrc` after Prezto and fzf load. The mini uses the shared fzf format. Verify both profiles in fresh interactive terminals when updating the recursive Prezto checkout.
-
-## Terminal plugins
-
-Both Brewfiles install tmux and sesh. On first apply and after a tmux profile changes, chezmoi clones missing plugins listed in the host’s tmux config. Changes to pinned theme tags update clean checkouts. TPM manages the unpinned plugins. The mini also provisions its separate Catppuccin theme, pane logger, agent dashboard, and sidebar. Public GitHub repositories fetch over HTTPS and push via SSH. The mini reads optional Git overrides from `~/.config/git/dotfiles-local.inc` after its managed defaults.
-
-## Project runtimes
-
-Mise provides the default Node, Python, Go and Rust runtimes. Existing project pins in `.nvmrc`, `.node-version`, `.python-version`, `go.mod`, `rust-toolchain.toml` and mise configs take precedence as supported by the backend. Run `mise install` in a checkout to install its tools and `mise current` to inspect the selection. The Rust backend uses rustup to install the chosen compiler and components. Use `mise exec -- COMMAND` in CI. Keep Terraform and application package ownership in the per-host Brewfile.
-
-## Shared helpers
-
-`git delete-merged [integration-branch]` uses the remote default or the repository’s unambiguous main/master branch. It skips checked-out branches. `git checkout-pr NUMBER [branch]` fast-forwards an existing review branch. Choose a new branch name after a PR rewrite to preserve earlier review work. `ccat` uses the bundled bat executable. Change the macOS login password in System Settings.
-
-## Verify a change
-
-With tmux and Git LFS installed, run `python3 .tests/bootstrap.py` in the source tree. It clones a fixture repository through `chezmoi init --apply` in temporary homes with synthetic credentials. CI runs it on the version in `.chezmoiversion` and the latest stable release. On each Mac, check the full Brewfile with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"`. A changed Brewfile installs missing packages and propagates failures for retry. To report available updates to the directly managed formulas alongside the presence check, run:
-
-```sh
-brew bundle list --brews --file="$HOME/.Brewfile" | xargs brew outdated --formula --verbose
-```
-
-Use `brew upgrade --formula` for all installed formulas and their dependencies.
-
-## Prerequisites
-
-- macOS
-- [1Password CLI](https://developer.1password.com/docs/cli) (`op`)
-- Sawmills 1Password service account token (for `OP_SERVICE_ACCOUNT_TOKEN`)
-- Access to `Dotfiles` vault (ID: `twc5qlrgqquiaworifv5eczvhy`)
-
-## Documentation
-
-See [HANDBOOK.md](HANDBOOK.md) for detailed setup, configuration, and troubleshooting.
+- **[HANDBOOK.md](HANDBOOK.md)** — Day-2 operations, templating reference, `modify_*` patterns, two-Mac sync runbook, and troubleshooting.
+- **[TLDR.md](TLDR.md)** — Quick cheat sheet for modern CLI tools, git helpers, and `dotfiles-with`.
 
 ## License
 

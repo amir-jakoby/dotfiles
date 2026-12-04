@@ -10,3 +10,5 @@ executable_bin/git-delete-merged
 executable_bin/git-update
 executable_bin/orgid-hash
 .zsh/compatibility.zsh
+.zsh/lazy/jenv.zsh
+.zsh/lazy/pyenv.zsh

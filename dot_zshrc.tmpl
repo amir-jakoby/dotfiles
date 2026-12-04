@@ -321,3 +321,4 @@ fi
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 [[ ( ${HERDR_ENV:-} == 1 || -n ${HC_TERMINAL_ID:-} ) && -d "$HOME/.local/lib/lane-bin" ]] && path=("$HOME/.local/lib/lane-bin" $path)
 {{ end -}}
+true

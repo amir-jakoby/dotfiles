@@ -2,10 +2,25 @@ name: Dotfiles bootstrap
 on: [push, pull_request]
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  lint:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ensure shellcheck
+        run: command -v shellcheck >/dev/null || brew install shellcheck
+      - name: Lint scripts, syntax, line endings, and secret patterns
+        run: make lint
+
   profiles:
     runs-on: macos-latest
     strategy:
+      fail-fast: false
       matrix:
         chezmoi: [minimum, stable]
     steps:
@@ -37,4 +52,4 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       - run: command -v tmux >/dev/null || brew install tmux
       - run: command -v git-lfs >/dev/null || brew install git-lfs
-      - run: python3 .tests/bootstrap.py
+      - run: make test

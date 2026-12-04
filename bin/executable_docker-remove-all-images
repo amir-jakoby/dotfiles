@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
+# Remove all Docker images.
+set -euo pipefail
 
-#
-# Remove all Docker containers.
-#
-# Authors:
-#   Nathan Houle <nathan@nathanhoule.com>
-#
+ids=()
+while IFS= read -r id; do
+  [[ -n $id ]] && ids+=("$id")
+done < <(docker images -q)
 
-docker rmi $(docker images -q)
+(( ${#ids[@]} > 0 )) || exit 0
+docker rmi "${ids[@]}"

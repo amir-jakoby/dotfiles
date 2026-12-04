@@ -15,7 +15,6 @@ if [ -z "$session_arg" ] && command -v tmux >/dev/null 2>&1; then
 fi
 
 session_key="$(safe_session_name "${session_arg:-default}")"
-pidfile="${cache_dir}/${session_key}.pid"
 snapshot_file="${cache_dir}/${session_key}.snapshot.tsv"
 events_file="${cache_dir}/${session_key}.events.log"
 log_file="${cache_dir}/${session_key}.log"

@@ -47,9 +47,6 @@ prezto_modules=(
 prezto_extra_modules=(
   'homebrew'
   'osx'
-  'python'
-  'fasd'
-  'ssh'
 )
 
 [[ -z ${ZSH_FAST_BOOT:-} ]] && prezto_modules+=("${prezto_extra_modules[@]}")

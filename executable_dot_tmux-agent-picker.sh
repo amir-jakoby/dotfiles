@@ -27,7 +27,7 @@ selection="$(
 
 [ -n "$selection" ] || exit 0
 
-IFS=$'\t' read -r session win pane pane_id pane_active window_active pane_cmd pane_path pane_title agent state project branch display updated_at updated_epoch resume_cmd <<< "$selection"
+IFS=$'\t' read -r session win _ pane_id _ <<< "$selection"
 
 tmux switch-client -t "$session"
 tmux select-window -t "${session}:${win}"

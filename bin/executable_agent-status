@@ -46,15 +46,15 @@ build_lines() {
     last_lines=$(echo "$full_capture" | grep -v '^$' | tail -5)
 
     local state="?" icon="❓" sc="$D"
-    if echo "$last_lines" | grep -qE "^❯ $|^› $"; then
+    if grep -qE "^❯ $|^› $" <<< "$last_lines"; then
       state="IDLE"; icon="💤"; sc="$BL"
-    elif echo "$last_lines" | grep -qiE "bypass permissions|How do you want|proceed\?|Yes.*No|permission|approve|confirm.*Esc"; then
+    elif grep -qiE "bypass permissions|How do you want|proceed\?|Yes.*No|permission|approve|confirm.*Esc" <<< "$last_lines"; then
       state="STUCK"; icon="🔴"; sc="$R"
-    elif echo "$last_lines" | grep -qiE "hit your limit|rate.limit|resets.*am"; then
+    elif grep -qiE "hit your limit|rate.limit|resets.*am" <<< "$last_lines"; then
       state="RATELIM"; icon="⏳"; sc="$R"
-    elif echo "$last_lines" | grep -qiE "PR.*created|pushed|merged|All.*green|sweep.*complete|ready.*merge"; then
+    elif grep -qiE "PR.*created|pushed|merged|All.*green|sweep.*complete|ready.*merge" <<< "$last_lines"; then
       state="DONE"; icon="✅"; sc="$C"
-    elif echo "$last_lines" | grep -qE "Explored|Edited|Ran |Read |Created|Searched|Called|Waiting"; then
+    elif grep -qE "Explored|Edited|Ran |Read |Created|Searched|Called|Waiting" <<< "$last_lines"; then
       state="WORKING"; icon="⚙️"; sc="$G"
     elif [[ "$pane_cmd" == "zsh" || "$pane_cmd" == "bash" ]]; then
       state="SHELL"; icon="🐚"; sc="$D"
