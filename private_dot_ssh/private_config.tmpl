@@ -4,6 +4,7 @@ Include ~/.ssh/config.d/mini-fleet.conf
 Include ~/.orbstack/ssh/config
 
 Host *
+  IgnoreUnknown UseKeychain
   ServerAliveInterval 15
   AddKeysToAgent yes
   UseKeychain yes
