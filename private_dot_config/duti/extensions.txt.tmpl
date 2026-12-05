@@ -1,0 +1,5 @@
+# Default macOS file-extension handlers managed by chezmoi (applied by duti on macbook)
+# Handler bundle ID is resolved at apply time to the first installed preferred editor.
+{{- range .macos.duti.extensions }}
+{{ . }}
+{{- end }}
