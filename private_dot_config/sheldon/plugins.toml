@@ -1,0 +1,44 @@
+# Sheldon Zsh plugin configuration (managed by chezmoi)
+# Run `sheldon lock` after edits (automated via run_onchange_after_25-sheldon.sh).
+shell = "zsh"
+
+[templates]
+defer = "{{ hooks?.pre | nl }}{% for file in files %}zsh-defer source \"{{ file }}\"\n{% endfor %}{{ hooks?.post | nl }}"
+
+[plugins.zsh-defer]
+github = "romkatv/zsh-defer"
+
+[plugins.zsh-completions]
+github = "zsh-users/zsh-completions"
+apply = ["fpath"]
+
+[plugins.compinit]
+inline = '''
+if [[ "${TERM:-}" != dumb ]]; then
+  autoload -Uz compinit
+  _zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-${ZSH_VERSION}"
+  mkdir -p "${_zcompdump:h}"
+  if [[ -s "$_zcompdump" && -z "$_zcompdump"(#qNmh+24) ]]; then
+    compinit -C -d "$_zcompdump"
+  else
+    compinit -d "$_zcompdump"
+  fi
+  unset _zcompdump
+fi
+'''
+
+[plugins.fzf-tab]
+github = "Aloxaf/fzf-tab"
+tag = "v1.3.0"
+
+[plugins.zsh-autosuggestions]
+github = "zsh-users/zsh-autosuggestions"
+apply = ["defer"]
+
+[plugins.fast-syntax-highlighting]
+github = "zdharma-continuum/fast-syntax-highlighting"
+apply = ["defer"]
+
+[plugins.zsh-history-substring-search]
+github = "zsh-users/zsh-history-substring-search"
+apply = ["defer"]

@@ -1,0 +1,10 @@
+#!/bin/bash
+{{ if eq .chezmoi.os "darwin" -}}
+# Sheldon plugins: {{ include "private_dot_config/sheldon/plugins.toml" | sha256sum }}
+set -euo pipefail
+
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if command -v sheldon >/dev/null 2>&1; then
+  sheldon lock
+fi
+{{ end -}}

@@ -12,3 +12,4 @@ executable_bin/orgid-hash
 .zsh/compatibility.zsh
 .zsh/lazy/jenv.zsh
 .zsh/lazy/pyenv.zsh
+.zpreztorc
