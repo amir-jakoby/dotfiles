@@ -1,0 +1,4 @@
+# Bat configuration (managed by chezmoi)
+--theme="Dracula"
+--style="numbers,changes"
+--italic-text=always
