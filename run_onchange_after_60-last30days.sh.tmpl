@@ -1,0 +1,30 @@
+#!/bin/bash
+{{ if eq .chezmoi.os "darwin" -}}
+# last30days hooks version: 2
+# Host role: {{ default "macbook" (get . "hostRole") }}
+set -euo pipefail
+
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+script="$HOME/.local/share/last30days-skill/skills/last30days/scripts/last30days.py"
+
+if [[ ! -f "$script" ]]; then
+  exit 0
+fi
+
+py=""
+for candidate in python3.14 python3.13 python3.12 python3; do
+  if command -v "$candidate" >/dev/null 2>&1; then
+    if "$candidate" -I -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+      py="$candidate"
+      break
+    fi
+  fi
+done
+
+if [[ -z "$py" ]]; then
+  echo "NOTE: last30days hook install skipped (Python 3.12+ not found)." >&2
+  exit 0
+fi
+
+"$py" "$script" setup --install-hooks >/dev/null
+{{ end -}}

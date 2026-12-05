@@ -12,8 +12,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Ensure shellcheck
-        run: command -v shellcheck >/dev/null || brew install shellcheck
+      - name: Ensure lint tools
+        run: |
+          command -v shellcheck >/dev/null || brew install shellcheck
+          command -v actionlint >/dev/null || brew install actionlint
       - name: Lint scripts, syntax, line endings, and secret patterns
         run: make lint
 

@@ -1,4 +1,4 @@
-.PHONY: lint test verify check outdated
+.PHONY: lint test verify check outdated brew-drift touchid-sudo sync-mini
 
 BASH_SCRIPTS := $(wildcard bin/executable_* executable_dot_tmux-*.sh dot_local/share/dotfiles/bin/executable_* private_dot_codex/private_hooks/executable_*)
 ZSH_SCRIPTS := $(wildcard dot_zsh/*.zsh dot_zsh/lazy/*.zsh)
@@ -21,6 +21,18 @@ lint:
 	else \
 		echo "==> shellcheck not installed; skipping"; \
 	fi
+	@if command -v actionlint >/dev/null 2>&1; then \
+		echo "==> Running actionlint"; \
+		actionlint; \
+	else \
+		echo "==> actionlint not installed; skipping"; \
+	fi
+	@if command -v gitleaks >/dev/null 2>&1; then \
+		echo "==> Running gitleaks"; \
+		gitleaks dir --no-banner --redact .; \
+	else \
+		echo "==> gitleaks not installed; skipping"; \
+	fi
 
 test:
 	@echo "==> Running bootstrap verification suite"
@@ -40,3 +52,19 @@ check:
 
 outdated:
 	@brew bundle list --brews --file="$$HOME/.Brewfile" | xargs brew outdated --formula --verbose
+
+brew-drift:
+	@echo "==> Formulae/casks installed locally but absent from ~/.Brewfile"
+	@brew bundle cleanup --file="$$HOME/.Brewfile"
+
+touchid-sudo:
+	@if grep -q 'pam_tid.so' /etc/pam.d/sudo_local 2>/dev/null; then \
+		echo "TouchID for sudo is already enabled in /etc/pam.d/sudo_local"; \
+	else \
+		echo "Enabling TouchID for sudo in /etc/pam.d/sudo_local (requires sudo password once)"; \
+		sed 's/^#auth/auth/' /etc/pam.d/sudo_local.template | sudo tee /etc/pam.d/sudo_local >/dev/null; \
+		echo "TouchID for sudo enabled."; \
+	fi
+
+sync-mini:
+	@ssh macmini 'export PATH="/opt/homebrew/bin:$$PATH"; cd ~/.local/share/chezmoi && git pull --ff-only && chezmoi apply && make check'

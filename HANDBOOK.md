@@ -52,7 +52,9 @@ cd ~/.local/share/chezmoi && git checkout main && git pull --ff-only
 chezmoi apply && make check
 
 # On Mac mini (from MacBook)
-ssh macmini 'export PATH="/opt/homebrew/bin:$PATH"; cd ~/.local/share/chezmoi && git pull --ff-only && chezmoi apply && make check'
+make sync-mini
+# Equivalent to:
+# ssh macmini 'export PATH="/opt/homebrew/bin:$PATH"; cd ~/.local/share/chezmoi && git pull --ff-only && chezmoi apply && make check'
 ```
 
 ### Manage Files
@@ -104,10 +106,14 @@ Apps like OpenCode, Antigravity CLI, `last30days`, and Codex write to their own 
 
 ---
 
-## Runtimes & Packages
+## Runtimes, Packages & macOS Modules
 
+- **`.chezmoidata/`** holds declarative package lists (`packages.toml`) and macOS system defaults (`macos.toml`). Editing either triggers only its matching `run_onchange_` script via SHA-256 hash comments.
 - **mise** owns `go`, `node`, `python`, and `rust` globally (`~/.config/mise/config.toml`). Do **not** install Brewfile-owned tools (`terraform`, `uv`, `atmos`) via `mise` or their shims will shadow Homebrew. Clean stale versions with `mise prune --yes && mise reshim`.
-- **Homebrew** owns system tools, casks, and Terraform (`hashicorp/tap/terraform` on `macbook`, `tfenv` on `mini`). Check drift with `brew bundle check --no-upgrade --file="$HOME/.Brewfile"` and updates with `make outdated`.
+- **Homebrew** owns system tools, casks, and Terraform (`hashicorp/tap/terraform` on `macbook`, `tfenv` on `mini`). Check drift with `make brew-drift` and updates with `make outdated`.
+- **Shell plugins (`sheldon`) & completions (`carapace`)**: `~/.config/sheldon/plugins.toml` replaces legacy Prezto with deferred Zsh plugin loading; `run_onchange_after_25-sheldon.sh.tmpl` runs `sheldon lock` automatically.
+- **macOS defaults & Spotlight exclusion**: `run_onchange_after_50-macos-defaults.sh.tmpl` applies developer defaults (common on both Macs; Dock + `duti` file associations on `macbook` only). `~/Code/.metadata_never_index` prevents Spotlight from indexing agent build trees. Run `make touchid-sudo` once on interactive Macs to enable TouchID in `/etc/pam.d/sudo_local`.
+- **`last30days` skill & hooks**: `.chezmoiexternal.toml` tracks `~/.local/share/last30days-skill`, symlinked into `~/.agents/skills/last30days` for all agent harnesses, and `run_onchange_after_60-last30days.sh.tmpl` installs silent brief-capture hooks.
 
 ---
 

@@ -38,6 +38,7 @@ bin/agent-sidebar
 .local/share/dotfiles/bin/brew
 .config/dotfiles/secrets/brew.env
 .config/dotfiles/secrets/pearl.env
+.config/duti
 .zsh/aws-sso.zsh
 {{ end }}
 

@@ -14,25 +14,58 @@
 #autoload -U +X compinit && compinit
 #autoload -U +X bashcompinit && bashcompinit 
 
+# Atomic cached-eval helper: avoids spawning 7+ subprocesses on every shell start.
+# Automatically regenerates when the binary or optional watch-file is newer.
+ZSH_INIT_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init"
+__cached_eval() {
+  local name=$1 watch=${2:-} bin cache tmp
+  shift 2
+  bin=${commands[$1]:-}
+  [[ -n $bin ]] || return 0
+  cache="$ZSH_INIT_CACHE_DIR/${name}.zsh"
+  if [[ ! -s $cache || $bin -nt $cache || ( -n $watch && -e $watch && $watch -nt $cache ) ]]; then
+    mkdir -p "$ZSH_INIT_CACHE_DIR"
+    tmp=$(mktemp "$cache.XXXXXXXX") || return 1
+    if "$@" >| "$tmp" 2>/dev/null && [[ -s $tmp ]]; then
+      command mv -f "$tmp" "$cache"
+    else
+      command rm -f "$tmp"
+      return 1
+    fi
+  fi
+  source "$cache"
+}
+
 # Initialize starship prompt when the terminal supports it.
 if [[ "${TERM:-}" != dumb ]] && (( $+commands[starship] )); then
-  eval "$(starship init zsh)"
+  __cached_eval starship "" starship init zsh
 fi
 
-# eval "$(pyenv init -)"
-# eval "$(pyenv virtualenv-init -)"
+# Enable extended glob early for cached compinit and plugin hooks.
+setopt EXTENDED_GLOB
 
-# Fast boot: defer optional Prezto modules.
-export ZSH_FAST_BOOT=1
+# Add Homebrew site-functions before compinit when available.
+if [[ -d /opt/homebrew/share/zsh/site-functions ]]; then
+  fpath=(/opt/homebrew/share/zsh/site-functions $fpath)
+fi
+if [[ -d "$HOME/.zsh/completions" ]]; then
+  fpath=("$HOME/.zsh/completions" $fpath)
+fi
 
 function {
-  #
-  # Zprezto
-  #
-
-  # Load zprezto if it's installed
-  if [[ -s "${ZDOTDIR:-$HOME}/.zprezto/init.zsh" ]]; then
-    source "${ZDOTDIR:-$HOME}/.zprezto/init.zsh"
+  # Load Zsh plugins via Sheldon (fast compiled plugin loader) when available.
+  local _sheldon_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/sheldon/plugins.toml"
+  if [[ "${TERM:-}" != dumb ]] && (( $+commands[sheldon] )) && [[ -r "$_sheldon_cfg" ]]; then
+    __cached_eval sheldon "$_sheldon_cfg" sheldon source
+  elif [[ "${TERM:-}" != dumb ]]; then
+    autoload -Uz compinit
+    local _zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-${ZSH_VERSION}"
+    mkdir -p "${_zcompdump:h}"
+    if [[ -s "$_zcompdump" && -z "$_zcompdump"(#qNmh+24) ]]; then
+      compinit -C -d "$_zcompdump"
+    else
+      compinit -d "$_zcompdump"
+    fi
   fi
 
   local config
@@ -49,19 +82,6 @@ function {
   zstyle ':completion:*' format $' \e[33m-- %d --\e[0m'
 {{- end }}
 }
-
-# Load optional Prezto modules shortly after prompt is ready.
-prezto-load-extras() {
-  if (( $+functions[pmodload] )) && (( ${#prezto_extra_modules[@]} )); then
-    pmodload "${prezto_extra_modules[@]}"
-  fi
-  unfunction prezto-load-extras
-}
-if zmodload -i zsh/sched; then
-  sched +1 prezto-load-extras
-else
-  prezto-load-extras
-fi
 
 # Customize to your needs...
 #eval "$(pyenv init -)"
@@ -135,6 +155,8 @@ __load_deferred_completions() {
 
 __refresh_completions 0 || true
 
+export CARAPACE_BRIDGES='zsh,fish,bash,inshellisense'
+__queue_completion_file "$ZSH_COMPLETIONS_DIR/_carapace"
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_kubectl"
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_atmos"
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_drata"
@@ -143,11 +165,6 @@ __queue_completion_file "$ZSH_COMPLETIONS_DIR/_sm"
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_codexctl"
 __queue_completion_file "${ZDOTDIR:-$HOME}/.zsh/clerk-completions.zsh"
 __queue_completion_file "${ZDOTDIR:-$HOME}/.zsh/codex-completions.zsh"
-
-# Local custom completions
-if [[ -d "$HOME/.zsh/completions" ]]; then
-  fpath=("$HOME/.zsh/completions" $fpath)
-fi
 
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_opencode"
 __queue_completion_file "$ZSH_COMPLETIONS_DIR/_clerk"
@@ -316,7 +333,7 @@ __path_prepend "$HOME/.antigravity-ide/antigravity-ide/bin"
 typeset -U path
 path=("$HOME/.local/share/dotfiles/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
 if (( $+commands[mise] )); then
-  eval "$(mise activate zsh)"
+  __cached_eval mise "" mise activate zsh
 fi
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 [[ ( ${HERDR_ENV:-} == 1 || -n ${HC_TERMINAL_ID:-} ) && -d "$HOME/.local/lib/lane-bin" ]] && path=("$HOME/.local/lib/lane-bin" $path)

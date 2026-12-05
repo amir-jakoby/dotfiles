@@ -6,6 +6,7 @@
     "AUTH_TOKEN" (printf "op://%s/X Twitter Auth/AUTH_TOKEN" $vault)
     "BRAVE_API_KEY" (printf "op://%s/Brave Search API Key/credential" $vault)
     "CT0" (printf "op://%s/X Twitter Auth/CT0" $vault)
+    "GEMINI_API_KEY" (printf "op://%s/ck3emrh5oqeeywd35bbeb3ldua/credential" $vault)
     "OPENAI_API_KEY" (printf "op://%s/OpenAI/credential" $vault)
     "SCRAPECREATORS_API_KEY" (printf "op://%s/ScrapeCreators API Key/credential" $vault)
 -}}
@@ -19,6 +20,8 @@ INCLUDE_SOURCES=tiktok,instagram,youtube_comments,tiktok_comments,instagram_comm
 LAST30DAYS_REDDIT_BACKEND=scrapecreators
 {{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
 LAST30DAYS_MEMORY_DIR={{ joinPath .chezmoi.homeDir "Code/agent-scripts/research" }}
+{{ else -}}
+LAST30DAYS_MEMORY_DIR={{ joinPath .chezmoi.homeDir "Documents/Last30Days" }}
 {{ end -}}
 {{- end -}}
 {{- range $key, $reference := $credentials -}}

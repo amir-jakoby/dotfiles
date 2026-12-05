@@ -14,6 +14,9 @@
 	checkout-pr = "!git-checkout-pr"
 	get-commit-message = "!git log --format=%B -n 1"
 	up = "!\"$HOME/bin/git-update\""
+	dft = -c diff.external=difft diff
+	dlog = -c diff.external=difft log -p --ext-diff
+	pf = push --force-with-lease --force-if-includes
 [submodule]
 	recurse = true
 [github]
@@ -21,6 +24,7 @@
 [core]
 	excludesfile = ~/.gitignore.global
 	pager = delta
+	untrackedCache = true
 
 [interactive]
 	diffFilter = delta --color-only

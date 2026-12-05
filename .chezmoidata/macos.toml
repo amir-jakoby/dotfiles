@@ -1,0 +1,59 @@
+[macos]
+# Keyboard responsiveness (lower = faster)
+initial_key_repeat = 15
+key_repeat = 2
+
+# Finder ergonomics
+show_all_extensions = true
+show_all_files = true
+show_pathbar = true
+show_status_bar = true
+folders_first = true
+default_search_scope = "SCcf"
+
+# Avoid littering .DS_Store on network/USB mounts
+ds_dont_write_network_stores = true
+ds_dont_write_usb_stores = true
+
+# Disable smart text substitutions that corrupt CLI/code snippets
+disable_smart_substitutions = true
+
+# Desktop-only defaults (applied on macbook, skipped on headless mini)
+[macos.dock]
+autohide = true
+autohide_delay = 0.0
+show_recents = false
+
+[macos.duti]
+# Ordered preference for code/text file associations on macbook
+preferred_editors = [
+  "com.todesktop.230313mzl4w4u92",
+  "com.google.antigravity",
+  "com.microsoft.VSCode",
+]
+extensions = [
+  ".md",
+  ".markdown",
+  ".json",
+  ".jsonc",
+  ".yaml",
+  ".yml",
+  ".toml",
+  ".ini",
+  ".conf",
+  ".sh",
+  ".zsh",
+  ".bash",
+  ".go",
+  ".rs",
+  ".py",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".sql",
+  ".tf",
+  ".hcl",
+  ".proto",
+  ".dockerfile",
+]

@@ -8,8 +8,9 @@ Quick reference for the shell tools, Git helpers, and credential wrappers config
 |---|---|---|
 | **zoxide** | `z foo`, `z foo bar`, `zi`, `z -` | Smart `cd` replacement with `fzf` interactive jump |
 | **atuin** | `Ctrl+R`, `atuin search <q>`, `atuin stats`, `atuin sync` | SQLite shell history search (`--disable-up-arrow` preserves native Up) |
-| **fzf / fzf-tab** | `Ctrl+T` (files), `Alt+C` (dirs), `<Tab>` (completion menu) | Backed by `fd` (hidden files included, `.git` excluded) |
-| **yazi** | `y` | Terminal file manager; auto-`cd`s to final directory on exit |
+| **fzf / fzf-tab** | `Ctrl+T` (files w/ `bat` preview), `Alt+C` (dirs w/ `eza` preview), `<Tab>` (completion menu) | Backed by `fd` + `carapace` completions |
+| **sheldon** | `sheldon lock` | Fast TOML Zsh plugin loader (`~/.config/sheldon/plugins.toml`) |
+| **yazi** | `y` | Terminal file manager (`~/.config/yazi/yazi.toml`); auto-`cd`s on exit |
 
 ## Files & Viewing
 
@@ -17,14 +18,19 @@ Quick reference for the shell tools, Git helpers, and credential wrappers config
 |---|---|---|
 | **eza** | `l`, `ls`, `ll` (git + icons), `la`, `lt`, `lta` | Modern `ls` replacement |
 | **bat** | `cat <file>`, `ccat <file>` | `cat` uses `bat --paging=never`; `ccat` uses plain unstyled `bat` |
-| **ripgrep / fd** | `rg <pattern>`, `fd <name>` | Fast gitignore-aware search & find |
+| **ripgrep / fd / ast-grep** | `rg <pattern>`, `fd <name>`, `sg -p '<ast>'` | Fast gitignore-aware text, file, and Tree-sitter AST search |
+| **glow** | `glow README.md` | Terminal Markdown renderer |
+| **btop / mactop / duf / dust / mole** | `top` (`btop`), `mactop`, `duf`, `dust`, `mo` | Resource/Apple-Silicon monitors, disk viewers, macOS & AI dev-cache cleaner |
+| **just / hyperfine** | `just`, `hyperfine '<cmd>'` | Task runner and statistical CLI benchmarker |
 
 ## Git & Diffs
 
 | Command | Behavior |
 |---|---|
-| `git diff` / `git show` | Syntax-highlighted diffs via **delta** (`histogram` algorithm, `colorMoved`, `zdiff3` conflicts) |
-| `lg` | Opens **lazygit** TUI (`Space` stage, `c` commit, `p`/`P` push/pull, `?` help) |
+| `git diff` / `git dft` / `git dlog` | Syntax-highlighted diffs via **delta**; AST structural diffs via **difftastic** (`git dft`) |
+| `wt switch` / `wt list` / `wt merge` | **worktrunk** Git worktrees for parallel AI agents (auto-`cd` shell wrapper) |
+| `lg` | Opens **lazygit** TUI (`Space` stage, `c` commit, `p`/`P` push/pull, `Ctrl+P` safe force-push, `?` help) |
+| `git pf` | Safe force-push (`git push --force-with-lease --force-if-includes`) |
 | `git up` | `git pull --rebase` with a formatted stat + commit summary (`~/bin/git-update`) |
 | `git checkout-pr <num> [branch]` | Fetches PR ref and creates or fast-forwards `pr/<num>` (`~/bin/git-checkout-pr`) |
 | `git delete-merged [base]` | Deletes local branches merged into default branch, skipping checked-out worktrees |

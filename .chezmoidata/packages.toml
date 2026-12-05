@@ -1,0 +1,103 @@
+[packages]
+taps = [
+  "goreleaser/tap",
+  "robusta-dev/krr",
+  "common-fate/granted",
+]
+
+macbook_taps = [
+  "hashicorp/tap",
+]
+
+common_brews = [
+  # Core & git
+  "chezmoi",
+  "git",
+  "git-lfs",
+  "gh",
+  "git-delta",
+  "difftastic",
+  "lazygit",
+  "worktrunk",
+
+  # Shell & navigation
+  "zsh",
+  "starship",
+  "sheldon",
+  "carapace",
+  "tmux",
+  "sesh",
+  "fd",
+  "fzf",
+  "bat",
+  "ripgrep",
+  "ast-grep",
+  "tree",
+  "zoxide",
+  "atuin",
+  "eza",
+  "yazi",
+  "glow",
+
+  # Runtimes, dev, & quality gates
+  "mise",
+  "uv",
+  "just",
+  "hyperfine",
+  "shellcheck",
+  "shfmt",
+  "actionlint",
+  "gitleaks",
+
+  # Kubernetes
+  "kubernetes-cli",
+  "helm",
+  "k9s",
+  "kubectx",
+  "kubie",
+  "stern",
+
+  # AWS & infra
+  "awscli",
+  "granted",
+  "chamber",
+  "atmos",
+
+  # System, observability & media
+  "jq",
+  "yq",
+  "wget",
+  "btop",
+  "mactop",
+  "duf",
+  "dust",
+  "mole",
+  "yt-dlp",
+]
+
+macbook_brews = [
+  "direnv",
+  "hashicorp/tap/terraform",
+  "duti",
+]
+
+mini_brews = [
+  "tfenv",
+]
+
+common_casks = [
+  "1password",
+  "1password-cli",
+  "grok-build-app",
+  "raycast",
+  "rectangle",
+  "slack",
+  "discord",
+  "notion",
+  "spotify",
+  "orbstack",
+]
+
+mini_casks = [
+  "ghostty",
+]

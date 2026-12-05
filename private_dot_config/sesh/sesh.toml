@@ -1,0 +1,11 @@
+# Sesh tmux session manager configuration (managed by chezmoi)
+[default_session]
+preview_command = "eza --all --git --icons --color=always {}"
+
+[[session]]
+name = "dotfiles"
+path = "~/.local/share/chezmoi"
+
+[[session]]
+name = "code"
+path = "~/Code"

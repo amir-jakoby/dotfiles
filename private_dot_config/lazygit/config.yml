@@ -1,0 +1,21 @@
+# Lazygit configuration (managed by chezmoi)
+gui:
+  nerdFontsVersion: "3"
+  showRandomTip: false
+  showBottomLine: true
+  border: rounded
+git:
+  pagers:
+    - colorArg: always
+      pager: delta --dark --paging=never --line-numbers
+  autoFetch: false
+  parseEmoji: true
+os:
+  editPreset: vscode
+disableStartupPopups: true
+customCommands:
+  - key: "<c-p>"
+    context: "global"
+    description: "Safe force-push (--force-with-lease --force-if-includes)"
+    command: "git push --force-with-lease --force-if-includes"
+    output: log

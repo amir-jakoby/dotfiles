@@ -1,2 +1,4 @@
 # Load direnv if installed
-(( $+commands[direnv] )) && eval "$(direnv hook zsh)"
+if (( $+commands[direnv] )); then
+  __cached_eval direnv "" direnv hook zsh
+fi

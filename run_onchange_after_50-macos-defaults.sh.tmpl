@@ -1,0 +1,66 @@
+#!/bin/bash
+{{ if eq .chezmoi.os "darwin" -}}
+# macOS defaults: {{ include ".chezmoidata/macos.toml" | sha256sum }}
+# Host role: {{ default "macbook" (get . "hostRole") }}
+set -euo pipefail
+
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+role={{ default "macbook" (get . "hostRole") | quote }}
+
+# Common macOS developer defaults (macbook + mini)
+defaults write NSGlobalDomain AppleShowAllExtensions -bool {{ .macos.show_all_extensions }}
+defaults write NSGlobalDomain InitialKeyRepeat -int {{ .macos.initial_key_repeat }}
+defaults write NSGlobalDomain KeyRepeat -int {{ .macos.key_repeat }}
+
+{{ if .macos.disable_smart_substitutions -}}
+defaults write NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticDashSubstitutionEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
+{{ end -}}
+
+defaults write com.apple.finder AppleShowAllFiles -bool {{ .macos.show_all_files }}
+defaults write com.apple.finder ShowPathbar -bool {{ .macos.show_pathbar }}
+defaults write com.apple.finder ShowStatusBar -bool {{ .macos.show_status_bar }}
+defaults write com.apple.finder _FXSortFoldersFirst -bool {{ .macos.folders_first }}
+defaults write com.apple.finder FXDefaultSearchScope -string {{ .macos.default_search_scope | quote }}
+
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool {{ .macos.ds_dont_write_network_stores }}
+defaults write com.apple.desktopservices DSDontWriteUSBStores -bool {{ .macos.ds_dont_write_usb_stores }}
+
+if [[ "$role" != "mini" ]]; then
+  # Interactive workstation defaults (macbook)
+  defaults write com.apple.dock autohide -bool {{ .macos.dock.autohide }}
+  defaults write com.apple.dock autohide-delay -float {{ .macos.dock.autohide_delay }}
+  defaults write com.apple.dock show-recents -bool {{ .macos.dock.show_recents }}
+
+  # Apply file associations to the first installed preferred editor when duti is available.
+  if command -v duti >/dev/null 2>&1 && [[ -r "$HOME/.config/duti/extensions.txt" ]]; then
+    editor_bundle=""
+    for candidate in{{ range .macos.duti.preferred_editors }} {{ . | quote }}{{ end }}; do
+      if mdfind "kMDItemCFBundleIdentifier == '$candidate'" 2>/dev/null | grep -q '.'; then
+        editor_bundle="$candidate"
+        break
+      fi
+    done
+    if [[ -n "$editor_bundle" ]]; then
+      while IFS= read -r ext || [[ -n "$ext" ]]; do
+        [[ -n "$ext" && "$ext" != \#* ]] || continue
+        duti -s "$editor_bundle" "$ext" all 2>/dev/null || true
+      done < "$HOME/.config/duti/extensions.txt"
+    fi
+  fi
+
+  # Non-blocking reminder for TouchID sudo (requires interactive sudo via `make touchid-sudo`).
+  if [[ ! -f /etc/pam.d/sudo_local ]] || ! grep -q 'pam_tid.so' /etc/pam.d/sudo_local 2>/dev/null; then
+    echo "NOTE: TouchID for sudo is not enabled. Run 'make -C ~/.local/share/chezmoi touchid-sudo' once." >&2
+  fi
+fi
+
+# Refresh affected preferences without failing on headless hosts without GUI sessions.
+killall cfprefsd 2>/dev/null || true
+if [[ "$role" != "mini" ]]; then
+  killall Finder 2>/dev/null || true
+  killall Dock 2>/dev/null || true
+fi
+{{ end -}}

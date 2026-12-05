@@ -23,6 +23,7 @@ __refresh_completions() {
   for cmd in kubectl atmos drata remote-operator; do
     __refresh_completion_cache "$cmd" "$1" completion zsh || failed=1
   done
+  __refresh_completion_cache carapace "$1" _carapace zsh || failed=1
   __refresh_completion_cache opencode "$1" completion || failed=1
   __refresh_completion_cache clerk "$1" completions zsh || failed=1
   return $failed
