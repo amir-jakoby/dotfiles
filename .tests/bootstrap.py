@@ -120,7 +120,10 @@ def check_profile(root, role):
     # SOTA git defaults must be active on both host profiles.
     for key, expected_val in [("pull.rebase", "true"), ("merge.conflictstyle", "zdiff3"),
                               ("diff.algorithm", "histogram"), ("rerere.enabled", "true"),
-                              ("fetch.prune", "true"), ("push.autosetupremote", "true")]:
+                              ("fetch.prune", "true"), ("push.autosetupremote", "true"),
+                              ("core.untrackedcache", "true"),
+                              ("alias.pf", "push --force-with-lease --force-if-includes"),
+                              ("alias.dft", "-c diff.external=difft diff")]:
         actual = subprocess.check_output(["git", "config", "--get", key], env=env, cwd=home, text=True).strip()
         assert actual == expected_val, f"{key}={actual!r}"
     if is_mini:
@@ -182,15 +185,28 @@ def check_profile(root, role):
     for name in expected_helpers:
         assert (helpers / name).stat().st_mode & 0o777 == 0o755, name
     assert ("zstyle ':completion:*:descriptions' format" in (home / ".zshrc").read_text()) != is_mini
+    assert (home / "Code/.metadata_never_index").is_file()
+    for cfg in (".config/atuin/config.toml", ".config/lazygit/config.yml",
+                ".config/yazi/yazi.toml", ".config/bat/config",
+                ".config/sesh/sesh.toml", ".config/btop/btop.conf",
+                ".config/sheldon/plugins.toml"):
+        assert (home / cfg).is_file(), cfg
+    assert (".config/duti/extensions.txt" in names) != is_mini
+    assert (home / ".agents/skills/last30days").is_symlink()
     bundle = (home / ".Brewfile").read_text()
     assert ('cask "ghostty"' in bundle) == is_mini
     assert ('brew "tfenv"' in bundle) == is_mini
+    assert ('brew "duti"' in bundle) != is_mini
     assert 'brew "rust"' not in bundle and 'cask "arc"' not in bundle
     assert 'brew "git-lfs"' in bundle and 'cask "grok-build-app"' in bundle
     assert 'brew "stow"' not in bundle
     assert 'cask "cursor"' not in bundle
-    assert 'brew "tmux"' in bundle and 'brew "sesh"' in bundle
+    for pkg in ("tmux", "sesh", "kubie", "shellcheck", "shfmt", "actionlint", "gitleaks",
+                "yt-dlp", "worktrunk", "difftastic", "ast-grep", "btop", "mactop", "mole",
+                "hyperfine", "duf", "dust", "just", "glow", "sheldon", "carapace"):
+        assert f'brew "{pkg}"' in bundle, pkg
     check_homebrew_installer(cm, root, fake)
+    check_macos_and_plugin_scripts(cm, home, root, fake, env, is_mini)
     check_credentials(launcher_dir, attached)
     check_shell_ui(home, env, is_mini)
     check_completion_refresh(home, root, fake, env)
@@ -244,7 +260,8 @@ def check_research_preferences(cm, home, is_mini):
     fresh = dest.read_text()
     assert dest.stat().st_mode & 0o777 == 0o600
     assert "BROWSER_CONSENT=" not in fresh and "SETUP_COMPLETE=" not in fresh
-    assert ("LAST30DAYS_MEMORY_DIR=" in fresh) == is_mini
+    expected_mem = "Code/agent-scripts/research" if is_mini else "Documents/Last30Days"
+    assert f"LAST30DAYS_MEMORY_DIR={home}/{expected_mem}" in fresh
     for consent in ("true", "false"):
         preferences = (f"# custom preferences\nBROWSER_CONSENT={consent}\n"
                        f"REDDIT_BROWSER_CONSENT={consent}\nMY_SETTING=custom")
@@ -253,11 +270,36 @@ def check_research_preferences(cm, home, is_mini):
         cm("--force", "apply", dest)
         updated = dest.read_text()
         assert preferences in updated and "stale" not in updated
-        assert updated.count("fixture-value") == 5
+        assert updated.count("fixture-value") == 6
         assert updated.count("OPENAI_API_KEY=") == 1
+        assert updated.count("GEMINI_API_KEY=") == 1
         assert dest.stat().st_mode & 0o777 == 0o600
         cm("apply", dest)
         assert dest.read_text() == updated
+
+
+def check_macos_and_plugin_scripts(cm, home, root, fake, env, is_mini):
+    for script in ("25-sheldon.sh", "50-macos-defaults.sh", "60-last30days.sh"):
+        rendered = cm("cat", home / script).stdout
+        subprocess.run(["/bin/bash", "-n"], input=rendered, text=True, check=True)
+    # Exercise macOS defaults script with mocked defaults/killall/duti.
+    defaults_log = root / "defaults.log"
+    for name, body in {
+        "defaults": f'echo "$*" >> {str(defaults_log)!r}',
+        "killall": "exit 0",
+        "duti": f'echo "duti $*" >> {str(defaults_log)!r}',
+        "mdfind": "echo /Applications/Visual Studio Code.app",
+    }.items():
+        prog = fake / name
+        prog.write_text("#!/bin/sh\n" + body + "\n")
+        prog.chmod(0o755)
+    rendered_macos = cm("cat", home / "50-macos-defaults.sh").stdout
+    subprocess.run(["/bin/bash", "-c", rendered_macos],
+                   env=dict(env, PATH=str(fake) + ":/usr/bin:/bin"), check=True)
+    logged = defaults_log.read_text()
+    assert "NSGlobalDomain AppleShowAllExtensions -bool true" in logged
+    assert ("com.apple.dock autohide -bool true" in logged) != is_mini
+    assert ("duti -s " in logged) != is_mini
 
 
 def check_cursor_links(cm, home):
@@ -318,6 +360,7 @@ def check_homebrew_installer(cm, root, fake):
 def check_credentials(launcher_dir, attached):
     op = launcher_dir / "dotfiles-op"
     op_log = Path(attached["XDG_CACHE_HOME"]) / "op-calls.log"
+    op_log.parent.mkdir(parents=True, exist_ok=True)
     op.write_text(f"""#!/bin/bash
 set -eu
 echo call >> {str(op_log)!r}
