@@ -5,6 +5,7 @@ Include ~/.ssh/config.d/local.conf
 Include ~/.orbstack/ssh/config
 
 Host *
+  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,sntrup761x25519-sha512,curve25519-sha256
   IgnoreUnknown UseKeychain
   ServerAliveInterval 15
   ControlMaster auto
@@ -12,10 +13,13 @@ Host *
   ControlPersist 10m
   AddKeysToAgent yes
   UseKeychain yes
-  IdentityFile ~/.ssh/id_ed25519
-  IdentityFile ~/.ssh/id_rsa
+{{ if eq (default "macbook" (get . "hostRole")) "mini" }}
+  IdentityFile ~/.ssh/id_ed25519_macmini
+{{ else }}
+  IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+  IdentityFile ~/.ssh/id_ed25519_macbook_1password.pub
+{{ end -}}
 
 Host github.com
   HostName github.com
   User git
-  IdentityFile ~/.ssh/id_ed25519
