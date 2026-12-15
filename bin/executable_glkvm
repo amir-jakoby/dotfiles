@@ -1,0 +1,704 @@
+#!/usr/bin/env bash
+# Out-of-band Mac mini recovery and control via GL.iNet Comet KVM (kvmd API).
+# Credentials are injected on demand by dotfiles-with (1Password profile: glkvm).
+set -euo pipefail
+
+GLKVM_USER="${GLKVM_USER:-admin}"
+GLKVM_TAILSCALE_HOST="${GLKVM_TAILSCALE_HOST:-glkvm}"
+GLKVM_TARGET_HOST="${GLKVM_TARGET_HOST:-amirs-mac-mini}"
+GLKVM_INSECURE="${GLKVM_INSECURE:-1}"
+GLKVM_URL="${GLKVM_URL:-}"
+DRY_RUN=0
+ASSUME_YES=0
+
+AUTH_CFG=""
+cleanup() {
+  if [[ -n "$AUTH_CFG" && -f "$AUTH_CFG" ]]; then
+    rm -f "$AUTH_CFG"
+  fi
+}
+trap cleanup EXIT
+
+usage() {
+  cat <<'EOF'
+Usage: glkvm [GLOBAL OPTIONS] <command> [ARGS]
+
+Out-of-band control and two-tier hard-restart recovery via GL.iNet Comet KVM.
+
+Global options:
+  --url <URL>       Override KVM base URL (default: $GLKVM_URL, Tailscale peer
+                    'glkvm', then https://glkvm.local)
+  --user <USER>     KVM username (default: $GLKVM_USER or admin)
+  --yes, -y         Skip interactive confirmation for destructive actions
+  --dry-run         Print planned API calls without triggering KVM actions
+  -h, --help        Show this help
+
+Commands:
+  status
+      Check KVM auth, system health, HID keyboard/mouse state, ATX state,
+      and Fingerbot battery (if attached).
+
+  snapshot [OUT_FILE]
+      Capture an HDMI JPEG snapshot to OUT_FILE (default: /tmp/glkvm-snapshot.jpg).
+
+  shortcut <KEY1,KEY2,...>
+      Send a HID keyboard shortcut via /api/hid/events/send_shortcut
+      (e.g., ShiftLeft or ControlLeft,MetaLeft,Power).
+
+  key <KEY> [--state true|false]
+      Send a single HID key event via /api/hid/events/send_key.
+
+  type [--keymap en-us] [--stdin] [--enter] [TEXT]
+      Type text over USB HID via /api/hid/print.
+      Use --stdin (recommended for FileVault unlock) to avoid putting secrets in argv.
+
+  reboot-soft
+      Tier 1 recovery (soft/UI freeze): sends Control+Command+Power
+      (ControlLeft,MetaLeft,Power) over USB HID to trigger a macOS restart
+      (graceful on Apple Silicon; may be blocked by unsaved app dialogs).
+
+  fingerbot [--ms 500] [--strength high|low]
+      Trigger a single GL-FGB-01 Fingerbot press via /api/fingerbot/click.
+      Valid durations: 500 ms or 1000..60000 ms. Strength: high (2) or low (1).
+
+  fingerbot-battery
+      Query GL-FGB-01 Fingerbot battery status via /api/fingerbot/battery.
+
+  reboot-hard [--hold-ms 8000] [--pause-sec 7] [--press-ms 500] [--strength high|low]
+      Tier 2 recovery (hard freeze): uses GL-FGB-01 Fingerbot to hold power
+      button for 8s (force off), wait 7s, then short-press 0.5s (power on).
+
+  unlock [--host amirs-mac-mini] [--wait-sec 120] [--no-wait] [--force]
+      Unlock FileVault / login prompt over USB HID using the least-privilege
+      1Password 'mac-mini-unlock' profile (MAC_MINI_PASSWORD), then wait until
+      the host reconnects over SSH. Refuses if the host already responds on
+      Tailscale unless --force is set (prevents typing password into desktop apps).
+EOF
+}
+
+die() {
+  echo "glkvm: $*" >&2
+  exit 1
+}
+
+resolve_url() {
+  if [[ -n "$GLKVM_URL" ]]; then
+    printf '%s\n' "${GLKVM_URL%/}"
+    return 0
+  fi
+
+  if command -v tailscale >/dev/null 2>&1; then
+    local ts_ip=""
+    ts_ip=$(tailscale ip -4 "$GLKVM_TAILSCALE_HOST" 2>/dev/null | head -n 1 || true)
+    if [[ -n "$ts_ip" ]]; then
+      printf 'https://%s\n' "$ts_ip"
+      return 0
+    fi
+  fi
+
+  printf 'https://glkvm.local\n'
+}
+
+curl_escape() {
+  local s=$1
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  printf '%s' "$s"
+}
+
+init_auth_cfg() {
+  if [[ -n "$AUTH_CFG" ]]; then
+    return 0
+  fi
+  if [[ -z "${GLKVM_PASSWORD:-}" ]]; then
+    die "GLKVM_PASSWORD is not set (run via dotfiles-with or export GLKVM_PASSWORD)."
+  fi
+  AUTH_CFG=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-auth.XXXXXXXX")
+  chmod 600 "$AUTH_CFG"
+  {
+    printf 'header = "X-KVMD-User: %s"\n' "$(curl_escape "$GLKVM_USER")"
+    printf 'header = "X-KVMD-Passwd: %s"\n' "$(curl_escape "$GLKVM_PASSWORD")"
+    if [[ "$GLKVM_INSECURE" != "0" ]]; then
+      printf 'insecure\n'
+    fi
+  } > "$AUTH_CFG"
+}
+
+api_request() {
+  local method=$1
+  local path=$2
+  local timeout=${3:-15}
+  shift 3
+  local base_url
+  base_url=$(resolve_url)
+
+  if (( DRY_RUN )); then
+    echo "[dry-run] $method ${base_url}${path} (timeout=${timeout}s)" >&2
+    printf '{"ok":true,"dry_run":true}\n'
+    return 0
+  fi
+
+  init_auth_cfg
+  local body http_code tmp_body
+  tmp_body=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-resp.XXXXXXXX")
+  http_code=$(curl -sS --max-time "$timeout" -K "$AUTH_CFG" -X "$method" \
+    -o "$tmp_body" -w '%{http_code}' "$@" "${base_url}${path}") || {
+      rm -f "$tmp_body"
+      die "request failed: $method ${base_url}${path}"
+    }
+  body=$(cat "$tmp_body")
+  rm -f "$tmp_body"
+
+  if [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
+    echo "glkvm: HTTP $http_code from $method $path: $body" >&2
+    return 1
+  fi
+
+  if ! python3 -c '
+import json, sys
+try:
+    data = json.loads(sys.stdin.read())
+except Exception:
+    sys.exit(0)
+if isinstance(data, dict) and data.get("ok") is False:
+    err = data.get("result", {})
+    msg = err.get("error_msg") or err.get("error") or "API returned ok=false"
+    sys.stderr.write(f"glkvm: API error: {msg}\n")
+    sys.exit(1)
+' <<< "$body"; then
+    return 1
+  fi
+
+  printf '%s\n' "$body"
+}
+
+confirm_action() {
+  local prompt=$1
+  if (( DRY_RUN || ASSUME_YES )); then
+    return 0
+  fi
+  if [[ ! -t 0 ]]; then
+    die "refusing destructive action on non-interactive terminal without --yes"
+  fi
+  local reply=""
+  printf '%s [y/N]: ' "$prompt" >&2
+  read -r reply
+  case "$reply" in
+    y|Y|yes|YES) return 0 ;;
+    *) die "aborted" ;;
+  esac
+}
+
+validate_press_ms() {
+  local ms=$1
+  if [[ ! "$ms" =~ ^[0-9]+$ ]]; then
+    die "invalid press duration (ms): $ms"
+  fi
+  if (( ms != 500 && (ms < 1000 || ms > 60000) )); then
+    die "invalid Fingerbot press_time=${ms}ms (firmware allows 500 or 1000..60000)"
+  fi
+}
+
+strength_to_angle() {
+  case "$1" in
+    high|firm|2) printf '2' ;;
+    low|light|1) printf '1' ;;
+    *) die "invalid --strength '$1' (expected high|low)" ;;
+  esac
+}
+
+cmd_status() {
+  local base_url info_json hid_json atx_json fb_json
+  base_url=$(resolve_url)
+  echo "Endpoint: $base_url"
+  if (( DRY_RUN )); then
+    api_request GET /api/info 10 >/dev/null
+    api_request GET /api/hid 10 >/dev/null
+    api_request GET /api/atx 10 >/dev/null
+    api_request GET /api/fingerbot/battery 10 >/dev/null
+    return 0
+  fi
+
+  info_json=$(api_request GET /api/info 10)
+  hid_json=$(api_request GET /api/hid 10)
+  atx_json=$(api_request GET /api/atx 10)
+  fb_json=$(api_request GET /api/fingerbot/battery 5 2>/dev/null || printf '{"ok":false}')
+
+  python3 - "$info_json" "$hid_json" "$atx_json" "$fb_json" <<'PY'
+import json, sys
+
+info = json.loads(sys.argv[1]).get("result", {})
+hid = json.loads(sys.argv[2]).get("result", {})
+atx = json.loads(sys.argv[3]).get("result", {})
+fb = json.loads(sys.argv[4])
+
+sys_info = info.get("system", {})
+health = info.get("health", {})
+kvmd_ver = sys_info.get("kvmd", {}).get("version", "unknown")
+temp = health.get("temp", {}).get("cpu")
+cpu = health.get("cpu", {}).get("percent")
+mem = health.get("mem", {}).get("percent")
+
+print(f"KVMD:     v{kvmd_ver} (CPU {cpu}%, Mem {mem}%, Temp {temp}C)")
+print(f"HID:      online={hid.get('online')} connected={hid.get('connected')} "
+      f"keyboard={hid.get('keyboard', {}).get('online')} mouse={hid.get('mouse', {}).get('online')}")
+print(f"ATX:      enabled={atx.get('enabled')} power={atx.get('power')}")
+if fb.get("ok"):
+    batt = fb.get("result", {}).get("battery")
+    print(f"Fingerbot: connected (battery={batt}%)")
+else:
+    print("Fingerbot: not connected")
+PY
+}
+
+cmd_snapshot() {
+  local out="${1:-/tmp/glkvm-snapshot.jpg}"
+  local base_url
+  base_url=$(resolve_url)
+
+  if (( DRY_RUN )); then
+    echo "[dry-run] GET ${base_url}/api/streamer/snapshot -> $out" >&2
+    return 0
+  fi
+
+  init_auth_cfg
+  local http_code tmp_file
+  tmp_file=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-snap.XXXXXXXX")
+  http_code=$(curl -sS --max-time 15 -K "$AUTH_CFG" -o "$tmp_file" -w '%{http_code}' \
+    "${base_url}/api/streamer/snapshot") || {
+      rm -f "$tmp_file"
+      die "snapshot request failed"
+    }
+
+  if [[ "$http_code" -eq 503 ]]; then
+    rm -f "$tmp_file"
+    # Comet KVM puts ustreamer to sleep when no viewer is connected; briefly
+    # open /api/ws to wake ustreamer on demand and fetch the snapshot.
+    GLKVM_USER="$GLKVM_USER" GLKVM_INSECURE="$GLKVM_INSECURE" \
+      python3 - "$base_url" "$out" <<'PY' || die "snapshot failed after waking streamer"
+import base64, os, socket, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+
+base_url, out_path = sys.argv[1], sys.argv[2]
+parsed = urllib.parse.urlparse(base_url)
+host = parsed.hostname
+port = parsed.port or (443 if parsed.scheme == "https" else 80)
+user = os.environ.get("GLKVM_USER", "admin")
+pw = os.environ["GLKVM_PASSWORD"]
+insecure = os.environ.get("GLKVM_INSECURE", "1") != "0"
+
+ctx = ssl._create_unverified_context() if insecure else ssl.create_default_context()
+raw_sock = socket.create_connection((host, port), timeout=5)
+sock = ctx.wrap_socket(raw_sock, server_hostname=host) if parsed.scheme == "https" else raw_sock
+try:
+    ws_key = base64.b64encode(os.urandom(16)).decode()
+    req = (
+        f"GET /api/ws HTTP/1.1\r\n"
+        f"Host: {parsed.netloc}\r\n"
+        f"Upgrade: websocket\r\n"
+        f"Connection: Upgrade\r\n"
+        f"Sec-WebSocket-Key: {ws_key}\r\n"
+        f"Sec-WebSocket-Version: 13\r\n"
+        f"X-KVMD-User: {user}\r\n"
+        f"X-KVMD-Passwd: {pw}\r\n\r\n"
+    )
+    sock.sendall(req.encode())
+    sock.recv(4096)
+
+    headers = {"X-KVMD-User": user, "X-KVMD-Passwd": pw}
+    last_err = None
+    for _ in range(6):
+        time.sleep(0.7)
+        snap_req = urllib.request.Request(f"{base_url}/api/streamer/snapshot", headers=headers)
+        try:
+            with urllib.request.urlopen(snap_req, context=ctx, timeout=5) as resp:
+                data = resp.read()
+                if data[:2] == b"\xff\xd8":
+                    with open(out_path, "wb") as f:
+                        f.write(data)
+                    sys.exit(0)
+        except urllib.error.HTTPError as e:
+            last_err = f"HTTP {e.code}"
+    sys.stderr.write(f"glkvm: streamer stayed unavailable ({last_err or 'timeout'})\n")
+    sys.exit(1)
+finally:
+    sock.close()
+PY
+    echo "$out"
+    return 0
+  elif [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
+    local msg
+    msg=$(head -c 300 "$tmp_file" || true)
+    rm -f "$tmp_file"
+    die "snapshot failed (HTTP $http_code): $msg"
+  fi
+
+  mv -f "$tmp_file" "$out"
+  echo "$out"
+}
+
+cmd_shortcut() {
+  local keys="${1:-}"
+  [[ -n "$keys" ]] || die "Usage: glkvm shortcut <KEY1,KEY2,...>"
+  api_request POST "/api/hid/events/send_shortcut?keys=${keys}" 15 >/dev/null
+  echo "Sent shortcut: $keys"
+}
+
+cmd_key() {
+  local key="${1:-}"
+  [[ -n "$key" ]] || die "Usage: glkvm key <KEY> [--state true|false]"
+  shift
+  local state=""
+  while (( $# > 0 )); do
+    case "$1" in
+      --state)
+        shift
+        state="${1:-}"
+        [[ "$state" == "true" || "$state" == "false" ]] || die "--state must be true or false"
+        ;;
+      *) die "Unknown option for key: $1" ;;
+    esac
+    shift
+  done
+
+  local path="/api/hid/events/send_key?key=${key}"
+  if [[ -n "$state" ]]; then
+    path="${path}&state=${state}"
+  fi
+  api_request POST "$path" 15 >/dev/null
+  echo "Sent key: $key${state:+ (state=$state)}"
+}
+
+cmd_type() {
+  local keymap="en-us"
+  local from_stdin=0
+  local press_enter=0
+  local text=""
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --keymap)
+        shift
+        keymap="${1:-}"
+        [[ -n "$keymap" ]] || die "--keymap requires a value"
+        ;;
+      --stdin) from_stdin=1 ;;
+      --enter) press_enter=1 ;;
+      --) shift; text="$*"; break ;;
+      -*) die "Unknown option for type: $1" ;;
+      *) text="${text:+$text }$1" ;;
+    esac
+    shift
+  done
+
+  if (( from_stdin )); then
+    IFS= read -r text || true
+  fi
+  [[ -n "$text" ]] || die "No text provided (pass text or --stdin)"
+
+  if (( DRY_RUN )); then
+    echo "[dry-run] POST $(resolve_url)/api/hid/print?limit=0&keymap=${keymap}&slow=1 (<${#text} chars>)" >&2
+  else
+    local tmp_text
+    tmp_text=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-text.XXXXXXXX")
+    printf '%s' "$text" > "$tmp_text"
+    api_request POST "/api/hid/print?limit=0&keymap=${keymap}&slow=1" 30 \
+      -H 'Content-Type: text/plain; charset=utf-8' \
+      --data-binary "@${tmp_text}" >/dev/null || {
+        rm -f "$tmp_text"
+        return 1
+      }
+    rm -f "$tmp_text"
+  fi
+
+  local suffix=""
+  if (( press_enter )); then
+    sleep 0.3
+    api_request POST "/api/hid/events/send_key?key=Enter" 15 >/dev/null
+    suffix=" + Enter"
+  fi
+  echo "Typed ${#text} characters${suffix}."
+}
+
+cmd_reboot_soft() {
+  while (( $# > 0 )); do
+    case "$1" in
+      --yes|-y) ASSUME_YES=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      *) die "Unknown option for reboot-soft: $1" ;;
+    esac
+    shift
+  done
+  confirm_action "Send Tier 1 hard keyboard reboot (Control+Command+Power) to Mac mini?"
+  api_request POST "/api/hid/events/send_shortcut?keys=ControlLeft,MetaLeft,Power" 15 >/dev/null
+  echo "Tier 1 reboot shortcut sent (ControlLeft,MetaLeft,Power)."
+  echo "Note: FileVault is enabled — unlock via GLKVM web UI or 'glkvm type --stdin --enter' once at the pre-boot prompt."
+}
+
+cmd_fingerbot_battery() {
+  local out
+  out=$(api_request GET /api/fingerbot/battery 10)
+  python3 - "$out" <<'PY'
+import json, sys
+data = json.loads(sys.argv[1])
+if data.get("dry_run"):
+    print("dry-run")
+else:
+    print(f"Fingerbot battery: {data.get('result', {}).get('battery')}%")
+PY
+}
+
+cmd_fingerbot() {
+  local ms=500
+  local strength="high"
+  while (( $# > 0 )); do
+    case "$1" in
+      --ms)
+        shift
+        ms="${1:-}"
+        ;;
+      --strength)
+        shift
+        strength="${1:-}"
+        ;;
+      --yes|-y) ASSUME_YES=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      *) die "Unknown option for fingerbot: $1" ;;
+    esac
+    shift
+  done
+
+  validate_press_ms "$ms"
+  local angle timeout
+  angle=$(strength_to_angle "$strength")
+  timeout=$(( (ms / 1000) + 20 ))
+
+  confirm_action "Trigger Fingerbot press (${ms}ms, strength=${strength})?"
+  api_request POST "/api/fingerbot/click?press_time=${ms}&angle_enum=${angle}" "$timeout" >/dev/null
+  echo "Fingerbot press complete (${ms}ms, angle_enum=${angle})."
+}
+
+cmd_reboot_hard() {
+  local hold_ms=8000
+  local pause_sec=7
+  local press_ms=500
+  local strength="high"
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --hold-ms)
+        shift
+        hold_ms="${1:-}"
+        ;;
+      --pause-sec)
+        shift
+        pause_sec="${1:-}"
+        ;;
+      --press-ms)
+        shift
+        press_ms="${1:-}"
+        ;;
+      --strength)
+        shift
+        strength="${1:-}"
+        ;;
+      --yes|-y) ASSUME_YES=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      *) die "Unknown option for reboot-hard: $1" ;;
+    esac
+    shift
+  done
+
+  validate_press_ms "$hold_ms"
+  validate_press_ms "$press_ms"
+  if [[ ! "$pause_sec" =~ ^[0-9]+$ ]] || (( pause_sec < 1 || pause_sec > 60 )); then
+    die "invalid --pause-sec '$pause_sec' (expected 1..60)"
+  fi
+
+  local angle hold_timeout press_timeout
+  angle=$(strength_to_angle "$strength")
+  hold_timeout=$(( (hold_ms / 1000) + 20 ))
+  press_timeout=$(( (press_ms / 1000) + 20 ))
+
+  confirm_action "Trigger Tier 2 hard power-cycle via Fingerbot (${hold_ms}ms off -> ${pause_sec}s wait -> ${press_ms}ms on)?"
+
+  echo "Step 1/3: Force power off (${hold_ms}ms Fingerbot hold, strength=${strength})..."
+  api_request POST "/api/fingerbot/click?press_time=${hold_ms}&angle_enum=${angle}" "$hold_timeout" >/dev/null
+
+  echo "Step 2/3: Waiting ${pause_sec}s before power on..."
+  if (( ! DRY_RUN )); then
+    sleep "$pause_sec"
+  fi
+
+  echo "Step 3/3: Power on (${press_ms}ms Fingerbot press, strength=${strength})..."
+  api_request POST "/api/fingerbot/click?press_time=${press_ms}&angle_enum=${angle}" "$press_timeout" >/dev/null
+
+  echo "Tier 2 hard power-cycle complete."
+  echo "Note: FileVault is enabled — unlock via GLKVM web UI or 'glkvm type --stdin --enter' once at the pre-boot prompt."
+}
+
+cmd_unlock() {
+  local target_host="$GLKVM_TARGET_HOST"
+  local wait_sec=120
+  local do_wait=1
+  local force=0
+  local keymap="en-us"
+  local orig_args=("$@")
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --host)
+        shift
+        target_host="${1:-}"
+        [[ -n "$target_host" ]] || die "--host requires a value"
+        ;;
+      --wait-sec)
+        shift
+        wait_sec="${1:-}"
+        [[ "$wait_sec" =~ ^[0-9]+$ ]] || die "--wait-sec must be a non-negative integer"
+        ;;
+      --no-wait) do_wait=0 ;;
+      --force) force=1 ;;
+      --keymap)
+        shift
+        keymap="${1:-}"
+        [[ -n "$keymap" ]] || die "--keymap requires a value"
+        ;;
+      --yes|-y) ASSUME_YES=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      *) die "Unknown option for unlock: $1" ;;
+    esac
+    shift
+  done
+
+  confirm_action "Type Mac mini unlock password over GLKVM USB HID (target=${target_host})?"
+
+  if (( ! DRY_RUN && ! force )); then
+    if command -v tailscale >/dev/null 2>&1 && \
+       tailscale ping -c 1 --timeout 2s "$target_host" >/dev/null 2>&1; then
+      die "refusing unlock: '$target_host' is already reachable on Tailscale (desktop may already be unlocked). Check 'glkvm snapshot' or pass --force."
+    fi
+  fi
+
+  if (( ! DRY_RUN )) && [[ -z "${MAC_MINI_PASSWORD:-}" ]]; then
+    local dw=""
+    local candidate="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/bin/dotfiles-with"
+    if [[ -x "$candidate" ]]; then
+      dw="$candidate"
+    elif command -v dotfiles-with >/dev/null 2>&1; then
+      dw=$(command -v dotfiles-with)
+    fi
+    [[ -n "$dw" ]] || die "MAC_MINI_PASSWORD is not set and dotfiles-with was not found"
+    export GLKVM_URL GLKVM_USER GLKVM_INSECURE GLKVM_TAILSCALE_HOST GLKVM_TARGET_HOST
+    local reexec_flags=()
+    (( ASSUME_YES )) && reexec_flags+=(--yes)
+    exec "$dw" mac-mini-unlock "$0" "${reexec_flags[@]}" unlock "${orig_args[@]}"
+  fi
+
+  if (( DRY_RUN )); then
+    echo "[dry-run] POST $(resolve_url)/api/hid/events/send_key?key=Backspace (wake + prime HID)" >&2
+    echo "[dry-run] POST $(resolve_url)/api/hid/print?limit=0&keymap=${keymap}&slow=1 (<MAC_MINI_PASSWORD>)" >&2
+    echo "[dry-run] POST $(resolve_url)/api/hid/events/send_key?key=Enter" >&2
+    if (( do_wait )); then
+      echo "[dry-run] poll SSH on ${target_host} for up to ${wait_sec}s" >&2
+    fi
+    return 0
+  fi
+
+  # A modifier-only key (ShiftLeft) does not wake/prime macOS pre-boot USB HID
+  # character delivery, causing the first character of /api/hid/print to be
+  # dropped. Send Backspace first to prime HID and clear any stray input.
+  api_request POST "/api/hid/events/send_key?key=Backspace" 15 >/dev/null
+  sleep 0.2
+  api_request POST "/api/hid/events/send_key?key=Backspace" 15 >/dev/null
+  sleep 0.3
+
+  local tmp_pw
+  tmp_pw=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-unlock.XXXXXXXX")
+  chmod 600 "$tmp_pw"
+  printf '%s' "$MAC_MINI_PASSWORD" > "$tmp_pw"
+  api_request POST "/api/hid/print?limit=0&keymap=${keymap}&slow=1" 30 \
+    -H 'Content-Type: text/plain; charset=utf-8' \
+    --data-binary "@${tmp_pw}" >/dev/null || {
+      rm -f "$tmp_pw"
+      die "failed to send unlock password over HID"
+    }
+  rm -f "$tmp_pw"
+  sleep 0.3
+  api_request POST "/api/hid/events/send_key?key=Enter" 15 >/dev/null
+  echo "Unlock password + Enter sent over USB HID."
+
+  if (( ! do_wait )); then
+    return 0
+  fi
+
+  echo "Waiting up to ${wait_sec}s for '${target_host}' to come back online over SSH..."
+  local deadline=$(( SECONDS + wait_sec ))
+  while (( SECONDS < deadline )); do
+    local boot_info=""
+    if boot_info=$(ssh -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=3 \
+        "$target_host" 'sysctl -n kern.boottime' 2>/dev/null); then
+      echo "Online: ${target_host} (${boot_info})"
+      return 0
+    fi
+    sleep 5
+  done
+  die "timed out after ${wait_sec}s waiting for '${target_host}' over SSH (check 'glkvm snapshot')"
+}
+
+main() {
+  while (( $# > 0 )); do
+    case "$1" in
+      --url)
+        shift
+        GLKVM_URL="${1:-}"
+        [[ -n "$GLKVM_URL" ]] || die "--url requires a value"
+        ;;
+      --user)
+        shift
+        GLKVM_USER="${1:-}"
+        [[ -n "$GLKVM_USER" ]] || die "--user requires a value"
+        ;;
+      --yes|-y) ASSUME_YES=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      --)
+        shift
+        break
+        ;;
+      -*)
+        die "Unknown global option: $1"
+        ;;
+      *)
+        break
+        ;;
+    esac
+    shift
+  done
+
+  local cmd="${1:-}"
+  if [[ -z "$cmd" ]]; then
+    usage
+    exit 2
+  fi
+  shift
+
+  case "$cmd" in
+    status) cmd_status "$@" ;;
+    snapshot) cmd_snapshot "$@" ;;
+    shortcut) cmd_shortcut "$@" ;;
+    key) cmd_key "$@" ;;
+    type) cmd_type "$@" ;;
+    reboot-soft) cmd_reboot_soft "$@" ;;
+    fingerbot) cmd_fingerbot "$@" ;;
+    fingerbot-battery) cmd_fingerbot_battery "$@" ;;
+    reboot-hard) cmd_reboot_hard "$@" ;;
+    unlock) cmd_unlock "$@" ;;
+    help|-h|--help) usage ;;
+    *) die "Unknown command: $cmd (run 'glkvm --help')" ;;
+  esac
+}
+
+main "$@"

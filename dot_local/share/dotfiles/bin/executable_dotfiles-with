@@ -26,6 +26,7 @@ else
     pd|pagerduty) profile=pagerduty ;;
     linear|linear-cli) profile=linear ;;
     drata) profile=drata ;;
+    glkvm) profile=glkvm ;;
     goplaces) profile=places ;;
     *) echo "Unknown command $name" >&2; exit 2 ;;
   esac
