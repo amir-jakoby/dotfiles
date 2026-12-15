@@ -195,6 +195,12 @@ def check_profile(root, role):
                               env=env, capture_output=True, text=True, check=True)
     assert "/api/fingerbot/click?press_time=8000&angle_enum=2" in hard_dry.stderr
     assert "/api/fingerbot/click?press_time=500&angle_enum=2" in hard_dry.stderr
+    unlock_refuse = subprocess.run([helpers / "glkvm", "unlock"], env=env, stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True)
+    assert unlock_refuse.returncode != 0 and "--yes" in unlock_refuse.stderr
+    unlock_dry = subprocess.run([helpers / "glkvm", "--url", "https://glkvm.local", "unlock", "--dry-run"],
+                                env=env, capture_output=True, text=True, check=True)
+    assert "/api/hid/print?limit=0&keymap=en-us" in unlock_dry.stderr
     for name in expected_helpers:
         assert (helpers / name).stat().st_mode & 0o777 == 0o755, name
     assert ("zstyle ':completion:*:descriptions' format" in (home / ".zshrc").read_text()) != is_mini
@@ -380,7 +386,7 @@ echo call >> {str(op_log)!r}
 if [[ -n ${{FAKE_OP_FAIL:-}} ]]; then exit 1; fi
 [[ $1 == run && $2 == --no-masking && $3 == -- ]]
 shift 3
-for key in DD_API_KEY DD_APP_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY PAGERDUTY_TOKEN; do
+for key in DD_API_KEY DD_APP_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY MAC_MINI_PASSWORD PAGERDUTY_TOKEN; do
   if [[ ${{!key:-}} == op://* ]]; then export "$key=resolved"; fi
 done
 exec "$@"
@@ -393,7 +399,8 @@ exec "$@"
         r = launch("datadog", {key: "caller"}, "exit 99")
         assert r.returncode == 2 and "Supply both" in r.stderr
     assert launch("datadog", {}, 'test "$DD_API_KEY/$DD_APP_KEY" = resolved/resolved').returncode == 0
-    assert launch("glkvm", {}, 'test "$GLKVM_PASSWORD" = resolved').returncode == 0
+    assert launch("glkvm", {}, 'test "$GLKVM_PASSWORD" = resolved && test -z "${MAC_MINI_PASSWORD:-}"').returncode == 0
+    assert launch("mac-mini-unlock", {}, 'test "$GLKVM_PASSWORD/$MAC_MINI_PASSWORD" = resolved/resolved').returncode == 0
     clean = 'test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}${LANGFUSE_PUBLIC_KEY:-}${LANGFUSE_SECRET_KEY:-}"'
     assert launch("agents", {"LANGFUSE_MCP_AUTH": "caller"},
                   clean + ' && test "$LANGFUSE_MCP_AUTH/$LINEAR_API_KEY" = caller/resolved').returncode == 0

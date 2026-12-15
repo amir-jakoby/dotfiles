@@ -5,6 +5,7 @@ set -euo pipefail
 
 GLKVM_USER="${GLKVM_USER:-admin}"
 GLKVM_TAILSCALE_HOST="${GLKVM_TAILSCALE_HOST:-glkvm}"
+GLKVM_TARGET_HOST="${GLKVM_TARGET_HOST:-amirs-mac-mini}"
 GLKVM_INSECURE="${GLKVM_INSECURE:-1}"
 GLKVM_URL="${GLKVM_URL:-}"
 DRY_RUN=0
@@ -66,6 +67,12 @@ Commands:
   reboot-hard [--hold-ms 8000] [--pause-sec 7] [--press-ms 500] [--strength high|low]
       Tier 2 recovery (hard freeze): uses GL-FGB-01 Fingerbot to hold power
       button for 8s (force off), wait 7s, then short-press 0.5s (power on).
+
+  unlock [--host amirs-mac-mini] [--wait-sec 120] [--no-wait] [--force]
+      Unlock FileVault / login prompt over USB HID using the least-privilege
+      1Password 'mac-mini-unlock' profile (MAC_MINI_PASSWORD), then wait until
+      the host reconnects over SSH. Refuses if the host already responds on
+      Tailscale unless --force is set (prevents typing password into desktop apps).
 EOF
 }
 
@@ -389,12 +396,12 @@ cmd_type() {
   [[ -n "$text" ]] || die "No text provided (pass text or --stdin)"
 
   if (( DRY_RUN )); then
-    echo "[dry-run] POST $(resolve_url)/api/hid/print?limit=0&keymap=${keymap} (<${#text} chars>)" >&2
+    echo "[dry-run] POST $(resolve_url)/api/hid/print?limit=0&keymap=${keymap}&slow=1 (<${#text} chars>)" >&2
   else
     local tmp_text
     tmp_text=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-text.XXXXXXXX")
     printf '%s' "$text" > "$tmp_text"
-    api_request POST "/api/hid/print?limit=0&keymap=${keymap}" 30 \
+    api_request POST "/api/hid/print?limit=0&keymap=${keymap}&slow=1" 30 \
       -H 'Content-Type: text/plain; charset=utf-8' \
       --data-binary "@${tmp_text}" >/dev/null || {
         rm -f "$tmp_text"
@@ -403,10 +410,13 @@ cmd_type() {
     rm -f "$tmp_text"
   fi
 
+  local suffix=""
   if (( press_enter )); then
+    sleep 0.3
     api_request POST "/api/hid/events/send_key?key=Enter" 15 >/dev/null
+    suffix=" + Enter"
   fi
-  echo "Typed ${#text} characters${press_enter:+ + Enter}."
+  echo "Typed ${#text} characters${suffix}."
 }
 
 cmd_reboot_soft() {
@@ -526,6 +536,115 @@ cmd_reboot_hard() {
   echo "Note: FileVault is enabled — unlock via GLKVM web UI or 'glkvm type --stdin --enter' once at the pre-boot prompt."
 }
 
+cmd_unlock() {
+  local target_host="$GLKVM_TARGET_HOST"
+  local wait_sec=120
+  local do_wait=1
+  local force=0
+  local keymap="en-us"
+  local orig_args=("$@")
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --host)
+        shift
+        target_host="${1:-}"
+        [[ -n "$target_host" ]] || die "--host requires a value"
+        ;;
+      --wait-sec)
+        shift
+        wait_sec="${1:-}"
+        [[ "$wait_sec" =~ ^[0-9]+$ ]] || die "--wait-sec must be a non-negative integer"
+        ;;
+      --no-wait) do_wait=0 ;;
+      --force) force=1 ;;
+      --keymap)
+        shift
+        keymap="${1:-}"
+        [[ -n "$keymap" ]] || die "--keymap requires a value"
+        ;;
+      --yes|-y) ASSUME_YES=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      *) die "Unknown option for unlock: $1" ;;
+    esac
+    shift
+  done
+
+  confirm_action "Type Mac mini unlock password over GLKVM USB HID (target=${target_host})?"
+
+  if (( ! DRY_RUN && ! force )); then
+    if command -v tailscale >/dev/null 2>&1 && \
+       tailscale ping -c 1 --timeout 2s "$target_host" >/dev/null 2>&1; then
+      die "refusing unlock: '$target_host' is already reachable on Tailscale (desktop may already be unlocked). Check 'glkvm snapshot' or pass --force."
+    fi
+  fi
+
+  if (( ! DRY_RUN )) && [[ -z "${MAC_MINI_PASSWORD:-}" ]]; then
+    local dw=""
+    local candidate="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/bin/dotfiles-with"
+    if [[ -x "$candidate" ]]; then
+      dw="$candidate"
+    elif command -v dotfiles-with >/dev/null 2>&1; then
+      dw=$(command -v dotfiles-with)
+    fi
+    [[ -n "$dw" ]] || die "MAC_MINI_PASSWORD is not set and dotfiles-with was not found"
+    export GLKVM_URL GLKVM_USER GLKVM_INSECURE GLKVM_TAILSCALE_HOST GLKVM_TARGET_HOST
+    local reexec_flags=()
+    (( ASSUME_YES )) && reexec_flags+=(--yes)
+    exec "$dw" mac-mini-unlock "$0" "${reexec_flags[@]}" unlock "${orig_args[@]}"
+  fi
+
+  if (( DRY_RUN )); then
+    echo "[dry-run] POST $(resolve_url)/api/hid/events/send_key?key=Backspace (wake + prime HID)" >&2
+    echo "[dry-run] POST $(resolve_url)/api/hid/print?limit=0&keymap=${keymap}&slow=1 (<MAC_MINI_PASSWORD>)" >&2
+    echo "[dry-run] POST $(resolve_url)/api/hid/events/send_key?key=Enter" >&2
+    if (( do_wait )); then
+      echo "[dry-run] poll SSH on ${target_host} for up to ${wait_sec}s" >&2
+    fi
+    return 0
+  fi
+
+  # A modifier-only key (ShiftLeft) does not wake/prime macOS pre-boot USB HID
+  # character delivery, causing the first character of /api/hid/print to be
+  # dropped. Send Backspace first to prime HID and clear any stray input.
+  api_request POST "/api/hid/events/send_key?key=Backspace" 15 >/dev/null
+  sleep 0.2
+  api_request POST "/api/hid/events/send_key?key=Backspace" 15 >/dev/null
+  sleep 0.3
+
+  local tmp_pw
+  tmp_pw=$(umask 077 && mktemp "${TMPDIR:-/tmp}/glkvm-unlock.XXXXXXXX")
+  chmod 600 "$tmp_pw"
+  printf '%s' "$MAC_MINI_PASSWORD" > "$tmp_pw"
+  api_request POST "/api/hid/print?limit=0&keymap=${keymap}&slow=1" 30 \
+    -H 'Content-Type: text/plain; charset=utf-8' \
+    --data-binary "@${tmp_pw}" >/dev/null || {
+      rm -f "$tmp_pw"
+      die "failed to send unlock password over HID"
+    }
+  rm -f "$tmp_pw"
+  sleep 0.3
+  api_request POST "/api/hid/events/send_key?key=Enter" 15 >/dev/null
+  echo "Unlock password + Enter sent over USB HID."
+
+  if (( ! do_wait )); then
+    return 0
+  fi
+
+  echo "Waiting up to ${wait_sec}s for '${target_host}' to come back online over SSH..."
+  local deadline=$(( SECONDS + wait_sec ))
+  while (( SECONDS < deadline )); do
+    local boot_info=""
+    if boot_info=$(ssh -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=3 \
+        "$target_host" 'sysctl -n kern.boottime' 2>/dev/null); then
+      echo "Online: ${target_host} (${boot_info})"
+      return 0
+    fi
+    sleep 5
+  done
+  die "timed out after ${wait_sec}s waiting for '${target_host}' over SSH (check 'glkvm snapshot')"
+}
+
 main() {
   while (( $# > 0 )); do
     case "$1" in
@@ -576,6 +695,7 @@ main() {
     fingerbot) cmd_fingerbot "$@" ;;
     fingerbot-battery) cmd_fingerbot_battery "$@" ;;
     reboot-hard) cmd_reboot_hard "$@" ;;
+    unlock) cmd_unlock "$@" ;;
     help|-h|--help) usage ;;
     *) die "Unknown command: $cmd (run 'glkvm --help')" ;;
   esac
