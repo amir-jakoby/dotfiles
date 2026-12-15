@@ -156,7 +156,7 @@ def check_profile(root, role):
     helpers = home / "bin"
     expected_helpers = {"ccat", "docker-kill-all", "docker-remove-all-images",
                         "docker-remove-dangling-images", "docker-remove-stopped-images",
-                        "git-checkout-pr", "git-delete-merged", "git-update", "orgid-hash"}
+                        "git-checkout-pr", "git-delete-merged", "git-update", "glkvm", "orgid-hash"}
     if is_mini:
         expected_helpers |= {"agent-sidebar", "agent-status", "tmux-agent-metadata"}
     assert {p.name for p in helpers.iterdir()} == expected_helpers
@@ -182,6 +182,19 @@ def check_profile(root, role):
     for dhelper in ("docker-kill-all", "docker-remove-all-images",
                     "docker-remove-dangling-images", "docker-remove-stopped-images"):
         subprocess.run([helpers / dhelper], env=env, check=True)
+    # glkvm safety rails & dry-run endpoints.
+    glkvm_help = subprocess.run([helpers / "glkvm", "--help"], env=env, capture_output=True, text=True, check=True)
+    assert "reboot-soft" in glkvm_help.stdout and "reboot-hard" in glkvm_help.stdout
+    refuse = subprocess.run([helpers / "glkvm", "reboot-soft"], env=env, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True)
+    assert refuse.returncode != 0 and "--yes" in refuse.stderr
+    soft_dry = subprocess.run([helpers / "glkvm", "--url", "https://glkvm.local", "reboot-soft", "--dry-run"],
+                              env=env, capture_output=True, text=True, check=True)
+    assert "/api/hid/events/send_shortcut?keys=ControlLeft,MetaLeft,Power" in soft_dry.stderr
+    hard_dry = subprocess.run([helpers / "glkvm", "--url", "https://glkvm.local", "reboot-hard", "--dry-run"],
+                              env=env, capture_output=True, text=True, check=True)
+    assert "/api/fingerbot/click?press_time=8000&angle_enum=2" in hard_dry.stderr
+    assert "/api/fingerbot/click?press_time=500&angle_enum=2" in hard_dry.stderr
     for name in expected_helpers:
         assert (helpers / name).stat().st_mode & 0o777 == 0o755, name
     assert ("zstyle ':completion:*:descriptions' format" in (home / ".zshrc").read_text()) != is_mini
@@ -367,7 +380,7 @@ echo call >> {str(op_log)!r}
 if [[ -n ${{FAKE_OP_FAIL:-}} ]]; then exit 1; fi
 [[ $1 == run && $2 == --no-masking && $3 == -- ]]
 shift 3
-for key in DD_API_KEY DD_APP_KEY LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY PAGERDUTY_TOKEN; do
+for key in DD_API_KEY DD_APP_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY PAGERDUTY_TOKEN; do
   if [[ ${{!key:-}} == op://* ]]; then export "$key=resolved"; fi
 done
 exec "$@"
@@ -380,6 +393,7 @@ exec "$@"
         r = launch("datadog", {key: "caller"}, "exit 99")
         assert r.returncode == 2 and "Supply both" in r.stderr
     assert launch("datadog", {}, 'test "$DD_API_KEY/$DD_APP_KEY" = resolved/resolved').returncode == 0
+    assert launch("glkvm", {}, 'test "$GLKVM_PASSWORD" = resolved').returncode == 0
     clean = 'test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}${LANGFUSE_PUBLIC_KEY:-}${LANGFUSE_SECRET_KEY:-}"'
     assert launch("agents", {"LANGFUSE_MCP_AUTH": "caller"},
                   clean + ' && test "$LANGFUSE_MCP_AUTH/$LINEAR_API_KEY" = caller/resolved').returncode == 0
