@@ -53,7 +53,8 @@ Commands:
 
   reboot-soft
       Tier 1 recovery (soft/UI freeze): sends Control+Command+Power
-      (ControlLeft,MetaLeft,Power) over USB HID to force a kernel-level reboot.
+      (ControlLeft,MetaLeft,Power) over USB HID to trigger a macOS restart
+      (graceful on Apple Silicon; may be blocked by unsaved app dialogs).
 
   fingerbot [--ms 500] [--strength high|low]
       Trigger a single GL-FGB-01 Fingerbot press via /api/fingerbot/click.
@@ -264,7 +265,59 @@ cmd_snapshot() {
 
   if [[ "$http_code" -eq 503 ]]; then
     rm -f "$tmp_file"
-    die "streamer unavailable (HTTP 503): open the GLKVM web UI briefly or set kvmd.streamer.forever: true in /etc/kvmd/override.yaml on the KVM"
+    # Comet KVM puts ustreamer to sleep when no viewer is connected; briefly
+    # open /api/ws to wake ustreamer on demand and fetch the snapshot.
+    GLKVM_USER="$GLKVM_USER" GLKVM_INSECURE="$GLKVM_INSECURE" \
+      python3 - "$base_url" "$out" <<'PY' || die "snapshot failed after waking streamer"
+import base64, os, socket, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+
+base_url, out_path = sys.argv[1], sys.argv[2]
+parsed = urllib.parse.urlparse(base_url)
+host = parsed.hostname
+port = parsed.port or (443 if parsed.scheme == "https" else 80)
+user = os.environ.get("GLKVM_USER", "admin")
+pw = os.environ["GLKVM_PASSWORD"]
+insecure = os.environ.get("GLKVM_INSECURE", "1") != "0"
+
+ctx = ssl._create_unverified_context() if insecure else ssl.create_default_context()
+raw_sock = socket.create_connection((host, port), timeout=5)
+sock = ctx.wrap_socket(raw_sock, server_hostname=host) if parsed.scheme == "https" else raw_sock
+try:
+    ws_key = base64.b64encode(os.urandom(16)).decode()
+    req = (
+        f"GET /api/ws HTTP/1.1\r\n"
+        f"Host: {parsed.netloc}\r\n"
+        f"Upgrade: websocket\r\n"
+        f"Connection: Upgrade\r\n"
+        f"Sec-WebSocket-Key: {ws_key}\r\n"
+        f"Sec-WebSocket-Version: 13\r\n"
+        f"X-KVMD-User: {user}\r\n"
+        f"X-KVMD-Passwd: {pw}\r\n\r\n"
+    )
+    sock.sendall(req.encode())
+    sock.recv(4096)
+
+    headers = {"X-KVMD-User": user, "X-KVMD-Passwd": pw}
+    last_err = None
+    for _ in range(6):
+        time.sleep(0.7)
+        snap_req = urllib.request.Request(f"{base_url}/api/streamer/snapshot", headers=headers)
+        try:
+            with urllib.request.urlopen(snap_req, context=ctx, timeout=5) as resp:
+                data = resp.read()
+                if data[:2] == b"\xff\xd8":
+                    with open(out_path, "wb") as f:
+                        f.write(data)
+                    sys.exit(0)
+        except urllib.error.HTTPError as e:
+            last_err = f"HTTP {e.code}"
+    sys.stderr.write(f"glkvm: streamer stayed unavailable ({last_err or 'timeout'})\n")
+    sys.exit(1)
+finally:
+    sock.close()
+PY
+    echo "$out"
+    return 0
   elif [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
     local msg
     msg=$(head -c 300 "$tmp_file" || true)
