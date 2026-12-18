@@ -4,6 +4,12 @@ Include ~/.ssh/config.d/mini-fleet.conf
 Include ~/.ssh/config.d/local.conf
 Include ~/.orbstack/ssh/config
 
+{{ if eq (default "macbook" (get . "hostRole")) "mini" -}}
+# Devbox: use the on-disk mac-mini key only; the 1Password agent key signs too slowly (TF-MAC-SSH-AGENT-SIGN-20261217).
+Host amir.dev.sm-svc.com devbox
+  IdentitiesOnly yes
+{{ end -}}
+
 Host *
   KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,sntrup761x25519-sha512,curve25519-sha256
   IgnoreUnknown UseKeychain
