@@ -78,6 +78,8 @@ def check_profile(root, role):
                   "bin/agent-status", "bin/agent-sidebar"]:
         assert (fleet in names) == is_mini, fleet
     assert (".pi/agent/models.json" in names) != is_mini
+    assert (".config/dotfiles/secrets/pi.env" in names) != is_mini
+    assert ".config/dotfiles/secrets/venice.env" in names
     assert not any(".bak" in name for name in names)
     for meta in ("Makefile", ".gitignore", ".gitattributes", ".editorconfig", "README.md", "HANDBOOK.md", "TLDR.md"):
         assert meta not in names, meta
@@ -226,7 +228,7 @@ def check_profile(root, role):
         assert f'brew "{pkg}"' in bundle, pkg
     check_homebrew_installer(cm, root, fake)
     check_macos_and_plugin_scripts(cm, home, root, fake, env, is_mini)
-    check_credentials(launcher_dir, attached)
+    check_credentials(launcher_dir, attached, is_mini)
     check_shell_ui(home, env, is_mini)
     check_completion_refresh(home, root, fake, env)
     check_git_transport(home, env, is_mini)
@@ -376,7 +378,7 @@ def check_homebrew_installer(cm, root, fake):
     assert (root / "home/fetches").read_text() == "attempt\n"
 
 
-def check_credentials(launcher_dir, attached):
+def check_credentials(launcher_dir, attached, is_mini):
     op = launcher_dir / "dotfiles-op"
     op_log = Path(attached["XDG_CACHE_HOME"]) / "op-calls.log"
     op_log.parent.mkdir(parents=True, exist_ok=True)
@@ -386,7 +388,7 @@ echo call >> {str(op_log)!r}
 if [[ -n ${{FAKE_OP_FAIL:-}} ]]; then exit 1; fi
 [[ $1 == run && $2 == --no-masking && $3 == -- ]]
 shift 3
-for key in DD_API_KEY DD_APP_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY MAC_MINI_PASSWORD PAGERDUTY_TOKEN; do
+for key in DD_API_KEY DD_APP_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY MAC_MINI_PASSWORD PAGERDUTY_TOKEN PEARL_API_KEY VENICE_API_KEY; do
   if [[ ${{!key:-}} == op://* ]]; then export "$key=resolved"; fi
 done
 exec "$@"
@@ -401,6 +403,9 @@ exec "$@"
     assert launch("datadog", {}, 'test "$DD_API_KEY/$DD_APP_KEY" = resolved/resolved').returncode == 0
     assert launch("glkvm", {}, 'test "$GLKVM_PASSWORD" = resolved && test -z "${MAC_MINI_PASSWORD:-}"').returncode == 0
     assert launch("mac-mini-unlock", {}, 'test "$GLKVM_PASSWORD/$MAC_MINI_PASSWORD" = resolved/resolved').returncode == 0
+    assert launch("venice", {}, 'test "$VENICE_API_KEY" = resolved && test -z "${PEARL_API_KEY:-}"').returncode == 0
+    if not is_mini:
+        assert launch("pi", {}, 'test "$PEARL_API_KEY/$VENICE_API_KEY" = resolved/resolved').returncode == 0
     clean = 'test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}${LANGFUSE_PUBLIC_KEY:-}${LANGFUSE_SECRET_KEY:-}"'
     assert launch("agents", {"LANGFUSE_MCP_AUTH": "caller"},
                   clean + ' && test "$LANGFUSE_MCP_AUTH/$LINEAR_API_KEY" = caller/resolved').returncode == 0

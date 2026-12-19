@@ -17,7 +17,7 @@ if [[ $name == dotfiles-with ]]; then
 else
   case "$name" in
     codex|claude) profile=agents ;;
-    pi) profile=pearl ;;
+    pi) profile=pi ;;
     brew) profile=brew ;;
     clerk) profile=clerk ;;
     goreleaser) profile=release ;;
