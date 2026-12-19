@@ -1,6 +1,6 @@
 {
-  "defaultProvider": "pearl",
-  "defaultModel": "deepseek-ai/DeepSeek-V4-Pro-0813",
+  "defaultProvider": "venice",
+  "defaultModel": "obliteratus-kimi-k3-1-pro",
   "defaultThinkingLevel": "high",
-  "lastChangelogVersion": "1.5.2"
+  "lastChangelogVersion": "1.7.0"
 }
