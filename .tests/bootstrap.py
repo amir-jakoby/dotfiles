@@ -386,7 +386,7 @@ echo call >> {str(op_log)!r}
 if [[ -n ${{FAKE_OP_FAIL:-}} ]]; then exit 1; fi
 [[ $1 == run && $2 == --no-masking && $3 == -- ]]
 shift 3
-for key in DD_API_KEY DD_APP_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY MAC_MINI_PASSWORD PAGERDUTY_TOKEN; do
+for key in DD_API_KEY DD_APP_KEY ELEVENLABS_API_KEY GLKVM_PASSWORD LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LINEAR_API_KEY MAC_MINI_PASSWORD PAGERDUTY_TOKEN; do
   if [[ ${{!key:-}} == op://* ]]; then export "$key=resolved"; fi
 done
 exec "$@"
@@ -401,6 +401,14 @@ exec "$@"
     assert launch("datadog", {}, 'test "$DD_API_KEY/$DD_APP_KEY" = resolved/resolved').returncode == 0
     assert launch("glkvm", {}, 'test "$GLKVM_PASSWORD" = resolved && test -z "${MAC_MINI_PASSWORD:-}"').returncode == 0
     assert launch("mac-mini-unlock", {}, 'test "$GLKVM_PASSWORD/$MAC_MINI_PASSWORD" = resolved/resolved').returncode == 0
+    assert launch("elevenlabs", {}, 'test "$ELEVENLABS_API_KEY" = resolved').returncode == 0
+    sag_dir = Path(attached["XDG_CACHE_HOME"]) / "fake-sag"
+    sag_dir.mkdir(parents=True, exist_ok=True)
+    fake_sag = sag_dir / "sag"
+    fake_sag.write_text('#!/bin/sh\ntest "$ELEVENLABS_API_KEY" = resolved && test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}"\n')
+    fake_sag.chmod(0o755)
+    assert subprocess.run([launcher_dir / "sag", "voices"],
+                          env=dict(env, PATH=f"{sag_dir}:{env['PATH']}"), capture_output=True, text=True).returncode == 0
     clean = 'test -z "${OP_SERVICE_ACCOUNT_TOKEN:-}${SAWMILLS_OP_SERVICE_ACCOUNT_TOKEN:-}${LANGFUSE_PUBLIC_KEY:-}${LANGFUSE_SECRET_KEY:-}"'
     assert launch("agents", {"LANGFUSE_MCP_AUTH": "caller"},
                   clean + ' && test "$LANGFUSE_MCP_AUTH/$LINEAR_API_KEY" = caller/resolved').returncode == 0

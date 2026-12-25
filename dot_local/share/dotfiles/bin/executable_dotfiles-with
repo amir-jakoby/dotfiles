@@ -28,6 +28,7 @@ else
     drata) profile=drata ;;
     glkvm) profile=glkvm ;;
     goplaces) profile=places ;;
+    sag) profile=elevenlabs ;;
     *) echo "Unknown command $name" >&2; exit 2 ;;
   esac
 fi
