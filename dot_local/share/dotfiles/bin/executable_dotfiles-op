@@ -8,8 +8,11 @@ if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
     export OP_SERVICE_ACCOUNT_TOKEN
   fi
 fi
-for op_cli in /opt/homebrew/bin/op /usr/local/bin/op; do
+for op_cli in /opt/homebrew/bin/op /usr/local/bin/op /usr/bin/op /home/linuxbrew/.linuxbrew/bin/op; do
   if [ -x "$op_cli" ]; then exec "$op_cli" "$@"; fi
 done
+if op_cli=$(command -v op 2>/dev/null) && [ -x "$op_cli" ]; then
+  exec "$op_cli" "$@"
+fi
 echo "Install the 1Password CLI before bootstrapping chezmoi." >&2
 exit 127

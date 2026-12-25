@@ -104,6 +104,7 @@ dotfiles-with datadog dd-pup ...
 dotfiles-with clerk-staging clerk orgs list
 dotfiles-with github-amir gh pr list
 dotfiles-with gemini python3 script.py
+dotfiles-with elevenlabs python3 script.py
 ```
 
 ---
